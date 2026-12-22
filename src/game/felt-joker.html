@@ -1,0 +1,3548 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Felt Joker — Roguelike Poker Deckbuilder</title>
+<style>
+  :root {
+    --bg-deep: #0b241d;
+    --panel: #192128;
+    --panel-2: #222d37;
+    --panel-line: #394856;
+    --text-main: #f4f1e6;
+    --text-muted: #9fb0bd;
+    --chips: #2f80ed;
+    --chips-dark: #1b4f9c;
+    --mult: #e63946;
+    --mult-dark: #9e1f2b;
+    --gold: #f4b41a;
+    --gold-dark: #a67205;
+    --play: #2b7fff;
+    --play-dark: #164ea8;
+    --discard: #dc3a46;
+    --discard-dark: #8e1f27;
+    --green: #22a06b;
+    --green-dark: #146644;
+    --orange: #e67e22;
+    --orange-dark: #9e500f;
+    --ivory: #f7f2e4;
+    --ivory-edge: #cfc5ad;
+    --ink: #1e242b;
+    --red-suit: #d12c38;
+    --black-suit: #1e242b;
+    --radius: 10px;
+    --font-ui: 'Tahoma', 'Noto Sans Thai', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    --font-num: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', 'Menlo', 'Consolas', monospace;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg-deep);
+    color: var(--text-main);
+    font-family: var(--font-ui);
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  #swirl-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    z-index: 0;
+    image-rendering: auto;
+  }
+
+  /* CRT Retro Overlay */
+  .crt-layer {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 90;
+    opacity: 0;
+    transition: opacity 0.25s ease;
+  }
+  body.crt-on .crt-layer {
+    opacity: 1;
+  }
+  .crt-scanlines {
+    position: absolute;
+    inset: 0;
+    background:
+      repeating-linear-gradient(
+        to bottom,
+        rgba(0, 0, 0, 0) 0px,
+        rgba(0, 0, 0, 0) 2px,
+        rgba(0, 0, 0, 0.14) 3px,
+        rgba(0, 0, 0, 0.14) 4px
+      );
+  }
+  .crt-vignette {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at center, rgba(0,0,0,0) 54%, rgba(0,0,0,0.48) 100%);
+    box-shadow: inset 0 0 90px rgba(0, 0, 0, 0.55);
+  }
+
+  #app {
+    position: relative;
+    z-index: 10;
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    overflow: hidden;
+  }
+
+  #app.shake-sm { animation: tableShakeSm 0.22s ease; }
+  #app.shake-lg { animation: tableShakeLg 0.36s ease; }
+
+  @keyframes tableShakeSm {
+    0%, 100% { transform: translate3d(0, 0, 0); }
+    25% { transform: translate3d(-4px, 2px, 0); }
+    50% { transform: translate3d(4px, -2px, 0); }
+    75% { transform: translate3d(-2px, 1px, 0); }
+  }
+  @keyframes tableShakeLg {
+    0%, 100% { transform: translate3d(0, 0, 0); }
+    15% { transform: translate3d(-7px, 4px, 0); }
+    35% { transform: translate3d(7px, -5px, 0); }
+    55% { transform: translate3d(-5px, 3px, 0); }
+    75% { transform: translate3d(4px, -2px, 0); }
+  }
+
+  /* Sidebar HUD */
+  .sidebar {
+    width: 268px;
+    min-width: 248px;
+    height: 100vh;
+    background: rgba(18, 25, 31, 0.94);
+    border-right: 3px solid var(--panel-line);
+    box-shadow: 4px 0 24px rgba(0, 0, 0, 0.45);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    z-index: 20;
+    overflow-y: auto;
+  }
+
+  .brand-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 2px 2px 6px;
+    border-bottom: 2px solid #2b3742;
+  }
+  .brand-mark {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 900;
+    font-size: 18px;
+    letter-spacing: 0.03em;
+    color: var(--text-main);
+    white-space: nowrap;
+  }
+  .ver-label {
+    font-family: var(--font-num);
+    font-size: 11px;
+    color: var(--text-muted);
+    font-weight: 700;
+  }
+
+  .panel-box {
+    background: var(--panel-2);
+    border: 2px solid var(--panel-line);
+    border-radius: var(--radius);
+    padding: 9px 10px;
+    box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35);
+  }
+
+  .blind-banner {
+    text-align: center;
+    background: linear-gradient(180deg, #273746 0%, #1d2934 100%);
+    border-color: #4f6375;
+  }
+  .blind-banner.is-boss {
+    background: linear-gradient(180deg, #5a1c28 0%, #371018 100%);
+    border-color: #c64756;
+  }
+  .blind-banner.is-shop {
+    background: linear-gradient(180deg, #1b3a59 0%, #12263b 100%);
+    border-color: #4a88c7;
+  }
+  .blind-title {
+    font-size: 16px;
+    font-weight: 900;
+    letter-spacing: 0.02em;
+    color: #fff;
+  }
+  .blind-sub {
+    margin-top: 3px;
+    font-size: 11.5px;
+    color: #dbe4ec;
+    line-height: 1.35;
+  }
+  .blind-goal-row {
+    margin-top: 7px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(0, 0, 0, 0.32);
+    border-radius: 7px;
+    padding: 5px 9px;
+    font-size: 12px;
+  }
+  .blind-goal-num {
+    font-family: var(--font-num);
+    font-weight: 900;
+    font-size: 16px;
+    color: var(--gold);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .score-box {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .score-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+  .score-label {
+    font-size: 11.5px;
+    color: var(--text-muted);
+    font-weight: 700;
+  }
+  .score-val {
+    font-family: var(--font-num);
+    font-size: 26px;
+    font-weight: 900;
+    color: #fff;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    transition: transform 0.14s ease, color 0.14s ease;
+  }
+  .score-val.bump {
+    transform: scale(1.16);
+    color: var(--gold);
+  }
+  .progress-track {
+    width: 100%;
+    height: 8px;
+    background: #10161c;
+    border-radius: 99px;
+    overflow: hidden;
+    border: 1px solid #2e3b47;
+  }
+  .progress-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--chips), var(--gold));
+    transition: width 0.32s cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+
+  /* Chips x Mult Box */
+  .formula-box {
+    background: #141c23;
+    border: 2px solid #445666;
+    text-align: center;
+    padding: 9px 8px 10px;
+  }
+  .formula-hand-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 22px;
+    margin-bottom: 7px;
+  }
+  .formula-hand-name {
+    font-size: 15px;
+    font-weight: 900;
+    color: #fff;
+    white-space: nowrap;
+  }
+  .formula-hand-lvl {
+    font-family: var(--font-num);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--gold);
+  }
+  .formula-math {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+  }
+  .chip-num, .mult-num {
+    flex: 1;
+    min-width: 0;
+    font-family: var(--font-num);
+    font-variant-numeric: tabular-nums;
+    font-size: 24px;
+    font-weight: 900;
+    color: #fff;
+    padding: 7px 6px;
+    border-radius: 8px;
+    border-bottom: 4px solid transparent;
+    transition: transform 0.12s cubic-bezier(0.2, 1.4, 0.3, 1);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .chip-num {
+    background: var(--chips);
+    border-bottom-color: var(--chips-dark);
+  }
+  .mult-num {
+    background: var(--mult);
+    border-bottom-color: var(--mult-dark);
+  }
+  .chip-num.pop, .mult-num.pop {
+    transform: scale(1.18) rotate(-2deg);
+    filter: brightness(1.15);
+  }
+  .mult-num.pop {
+    transform: scale(1.18) rotate(2deg);
+  }
+  .formula-x {
+    font-family: var(--font-num);
+    font-size: 22px;
+    font-weight: 900;
+    color: var(--mult);
+    flex-shrink: 0;
+  }
+  .formula-total {
+    margin-top: 6px;
+    font-family: var(--font-num);
+    font-size: 12px;
+    color: var(--text-muted);
+    min-height: 16px;
+    font-variant-numeric: tabular-nums;
+  }
+  .formula-total.live {
+    color: var(--gold);
+    font-weight: 900;
+    font-size: 14px;
+  }
+
+  .stats-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+  }
+  .stat-cell {
+    background: #141b21;
+    border: 2px solid #303e4b;
+    border-radius: 8px;
+    padding: 6px 8px;
+    text-align: center;
+  }
+  .stat-cell-label {
+    font-size: 11px;
+    color: var(--text-muted);
+    font-weight: 700;
+  }
+  .stat-cell-val {
+    font-family: var(--font-num);
+    font-variant-numeric: tabular-nums;
+    font-size: 22px;
+    font-weight: 900;
+    line-height: 1.15;
+    margin-top: 1px;
+  }
+  .stat-blue { color: #5ca4ff; }
+  .stat-red { color: #ff6b77; }
+  .stat-gold { color: var(--gold); }
+  .stat-cell.wide {
+    grid-column: span 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px 12px;
+  }
+  .stat-cell.wide .stat-cell-val {
+    font-size: 24px;
+    margin: 0;
+  }
+
+  .hud-actions {
+    margin-top: auto;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    padding-top: 6px;
+    border-top: 2px solid #2b3742;
+  }
+  .hud-btn {
+    appearance: none;
+    background: #24303a;
+    border: 2px solid #3e4f5f;
+    border-bottom: 3px solid #141c22;
+    color: #eef3f7;
+    border-radius: 7px;
+    padding: 7px 6px;
+    font-family: var(--font-ui);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: transform 0.08s ease, background 0.12s ease;
+  }
+  .hud-btn:hover { background: #2f3f4c; }
+  .hud-btn:active { transform: translateY(2px); }
+  .hud-btn.active { background: #1e4d3b; border-color: #36b37e; color: #fff; }
+  .hud-btn.span-2 { grid-column: span 2; }
+  .hud-btn.gold {
+    background: #3d3110;
+    border-color: #c89612;
+    color: #ffe28a;
+  }
+  .hud-btn.gold:hover { background: #524115; }
+
+  /* Main Arena */
+  .main-arena {
+    flex: 1;
+    height: 100vh;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 12px 18px 14px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* Joker Rail */
+  .joker-rail-wrap {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: rgba(12, 20, 24, 0.56);
+    border: 2px solid rgba(255, 255, 255, 0.12);
+    border-radius: 12px;
+    padding: 8px 12px;
+    min-height: 136px;
+    flex-shrink: 0;
+  }
+  .joker-rail {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: 1;
+    min-width: 0;
+  }
+  .joker-slot-empty {
+    width: 84px;
+    height: 116px;
+    border: 2px dashed rgba(255, 255, 255, 0.18);
+    border-radius: 9px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.28);
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+  .rail-meta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: space-between;
+    height: 116px;
+    padding: 4px 2px;
+    flex-shrink: 0;
+  }
+  .rail-count {
+    font-family: var(--font-num);
+    font-size: 13px;
+    font-weight: 900;
+    color: #dbe4ec;
+    font-variant-numeric: tabular-nums;
+  }
+  .rail-hint {
+    font-size: 11px;
+    color: #9fb0bd;
+    text-align: right;
+    max-width: 112px;
+    line-height: 1.3;
+  }
+
+  /* 3D Tilt Cards */
+  .tilt-card {
+    position: relative;
+    perspective: 700px;
+    transform-style: preserve-3d;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .tilt-inner {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transform-style: preserve-3d;
+    transition: transform 0.16s cubic-bezier(0.2, 0.9, 0.3, 1);
+    border-radius: 9px;
+    will-change: transform;
+  }
+  .tilt-sheen {
+    position: absolute;
+    inset: 0;
+    border-radius: 9px;
+    pointer-events: none;
+    opacity: 0;
+    background: linear-gradient(
+      115deg,
+      rgba(255, 255, 255, 0) 20%,
+      rgba(255, 255, 255, 0.32) 48%,
+      rgba(120, 220, 255, 0.22) 56%,
+      rgba(255, 140, 210, 0.18) 63%,
+      rgba(255, 255, 255, 0) 80%
+    );
+    mix-blend-mode: screen;
+    transition: opacity 0.15s ease;
+  }
+  .tilt-card:hover .tilt-sheen {
+    opacity: 0.95;
+  }
+
+  .joker-card {
+    width: 84px;
+    height: 116px;
+  }
+  .joker-card.shop-size {
+    width: 112px;
+    height: 154px;
+  }
+  .joker-card .tilt-inner {
+    background: #232a32;
+    border: 3px solid #f7f2e4;
+    box-shadow: 0 5px 0 rgba(0, 0, 0, 0.55), 0 8px 18px rgba(0, 0, 0, 0.45);
+    overflow: hidden;
+  }
+  .joker-card.uncommon .tilt-inner {
+    border-color: #6ce5b1;
+    box-shadow: 0 5px 0 #185e41, 0 8px 18px rgba(0, 0, 0, 0.5);
+  }
+  .joker-card svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .joker-card.triggering {
+    z-index: 40;
+    animation: jokerBounce 0.36s cubic-bezier(0.2, 1.6, 0.3, 1);
+  }
+  @keyframes jokerBounce {
+    0% { transform: scale(1) translateY(0) rotate(0deg); }
+    40% { transform: scale(1.22) translateY(10px) rotate(-6deg); }
+    75% { transform: scale(1.1) translateY(2px) rotate(3deg); }
+    100% { transform: scale(1) translateY(0) rotate(0deg); }
+  }
+
+  /* Float Popup */
+  .float-pop {
+    position: absolute;
+    left: 50%;
+    top: -12px;
+    transform: translate(-50%, 0);
+    font-family: var(--font-num);
+    font-weight: 900;
+    font-size: 16px;
+    padding: 3px 8px;
+    border-radius: 7px;
+    color: #fff;
+    white-space: nowrap;
+    pointer-events: none;
+    z-index: 70;
+    box-shadow: 0 3px 0 rgba(0,0,0,0.5);
+    animation: popRise 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+  .float-pop.chips { background: var(--chips); }
+  .float-pop.mult { background: var(--mult); }
+  .float-pop.gold { background: var(--gold); color: #1b1502; }
+  .float-pop.warn { background: #3b1318; border: 2px solid #ff6b77; color: #ffccd1; }
+  @keyframes popRise {
+    0% { opacity: 0; transform: translate(-50%, 10px) scale(0.7); }
+    25% { opacity: 1; transform: translate(-50%, -18px) scale(1.18); }
+    75% { opacity: 1; transform: translate(-50%, -28px) scale(1); }
+    100% { opacity: 0; transform: translate(-50%, -44px) scale(0.92); }
+  }
+
+  /* Tooltip */
+  #tooltip {
+    position: fixed;
+    z-index: 200;
+    max-width: 240px;
+    background: #141c23;
+    border: 2px solid var(--gold);
+    border-radius: 10px;
+    padding: 9px 11px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
+    pointer-events: none;
+    display: none;
+  }
+  #tooltip .tt-name {
+    font-size: 14px;
+    font-weight: 900;
+    color: #fff;
+  }
+  #tooltip .tt-meta {
+    font-size: 11px;
+    color: var(--gold);
+    margin: 2px 0 5px;
+    font-weight: 700;
+  }
+  #tooltip .tt-desc {
+    font-size: 12.5px;
+    color: #e4ebf0;
+    line-height: 1.4;
+  }
+  #tooltip .tt-foot {
+    margin-top: 6px;
+    padding-top: 5px;
+    border-top: 1px solid #2c3844;
+    font-size: 11px;
+    color: #9fb0bd;
+  }
+
+  /* Center Dynamic Stage */
+  .center-stage {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    padding: 8px 0;
+  }
+
+  .play-zone {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    min-height: 162px;
+    width: 100%;
+    position: relative;
+  }
+  .play-zone-hint {
+    font-size: 13.5px;
+    color: rgba(244, 241, 230, 0.62);
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-align: center;
+  }
+
+  .big-score-banner {
+    position: absolute;
+    top: -6px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: var(--font-num);
+    font-size: 38px;
+    font-weight: 900;
+    color: var(--gold);
+    text-shadow: 0 4px 0 #4d3200, 0 8px 20px rgba(0, 0, 0, 0.65);
+    pointer-events: none;
+    z-index: 65;
+    animation: bannerBoom 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    white-space: nowrap;
+  }
+  @keyframes bannerBoom {
+    0% { opacity: 0; transform: translateX(-50%) scale(0.5); }
+    20% { opacity: 1; transform: translateX(-50%) scale(1.18); }
+    75% { opacity: 1; transform: translateX(-50%) scale(1); }
+    100% { opacity: 0; transform: translateX(-50%) translateY(-20px) scale(1.05); }
+  }
+
+  /* Hand Zone */
+  .hand-section {
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding-top: 6px;
+  }
+  .hand-row {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    height: 158px;
+    padding-bottom: 6px;
+    gap: 0;
+  }
+
+  /* Playing Card */
+  .play-card {
+    width: 96px;
+    height: 132px;
+    margin-left: -10px;
+    transition: transform 0.16s cubic-bezier(0.2, 0.9, 0.3, 1), opacity 0.2s ease, filter 0.15s ease;
+    position: relative;
+  }
+  .play-card:first-child { margin-left: 0; }
+  .play-card.selected {
+    transform: translateY(-24px) rotate(0deg) !important;
+    z-index: 30;
+  }
+  .play-card.scoring-card {
+    width: 102px;
+    height: 140px;
+    margin-left: 0;
+  }
+  .play-card.scoring-card.inactive-card {
+    opacity: 0.48;
+    transform: translateY(10px) scale(0.94);
+  }
+  .play-card.scoring-card.bouncing {
+    z-index: 45;
+    animation: cardScoreBounce 0.34s cubic-bezier(0.2, 1.6, 0.3, 1);
+  }
+  @keyframes cardScoreBounce {
+    0% { transform: scale(1) translateY(0) rotate(0deg); }
+    40% { transform: scale(1.18) translateY(-16px) rotate(-4deg); }
+    75% { transform: scale(1.08) translateY(-6px) rotate(2deg); }
+    100% { transform: scale(1) translateY(0) rotate(0deg); }
+  }
+  .play-card.discarding {
+    opacity: 0;
+    transform: translate(120px, -25px) rotate(16deg) scale(0.75) !important;
+    transition: transform 0.24s ease, opacity 0.22s ease;
+  }
+  .play-card .tilt-inner {
+    background: var(--ivory);
+    border: 2.5px solid #2b3138;
+    border-bottom: 5px solid var(--ivory-edge);
+    box-shadow: 0 5px 12px rgba(0, 0, 0, 0.42);
+    overflow: hidden;
+  }
+  .play-card.selected .tilt-inner {
+    border-color: var(--gold);
+    box-shadow: 0 0 0 2px var(--gold), 0 12px 24px rgba(0, 0, 0, 0.55);
+  }
+  .play-card.debuffed .tilt-inner {
+    filter: grayscale(0.75) brightness(0.78);
+    border-color: #a8202c;
+  }
+  .play-card svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .debuff-mark {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    background: rgba(90, 12, 20, 0.28);
+  }
+  .debuff-mark span {
+    background: #8c1925;
+    color: #fff;
+    font-size: 10px;
+    font-weight: 900;
+    padding: 2px 5px;
+    border-radius: 4px;
+    margin-top: 2px;
+  }
+
+  /* Controls Bar */
+  .controls-bar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    position: relative;
+  }
+  .game-btn {
+    appearance: none;
+    border: none;
+    border-radius: 10px;
+    padding: 11px 22px;
+    font-family: var(--font-ui);
+    font-size: 15px;
+    font-weight: 900;
+    color: #fff;
+    cursor: pointer;
+    white-space: nowrap;
+    letter-spacing: 0.01em;
+    transition: transform 0.08s ease, filter 0.12s ease, opacity 0.12s ease;
+    box-shadow: 0 5px 0 rgba(0,0,0,0.42);
+  }
+  .game-btn:hover:not(:disabled) { filter: brightness(1.08); transform: translateY(-1px); }
+  .game-btn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 2px 0 rgba(0,0,0,0.42); }
+  .game-btn:disabled { opacity: 0.42; cursor: not-allowed; }
+  .game-btn.play { background: var(--play); border-bottom: 4px solid var(--play-dark); }
+  .game-btn.discard { background: var(--discard); border-bottom: 4px solid var(--discard-dark); }
+  .game-btn.gold { background: var(--gold); color: #241900; border-bottom: 4px solid var(--gold-dark); }
+  .game-btn.green { background: var(--green); border-bottom: 4px solid var(--green-dark); }
+  .game-btn.orange { background: var(--orange); border-bottom: 4px solid var(--orange-dark); }
+  .game-btn.sm { padding: 9px 14px; font-size: 13px; }
+
+  .sort-group {
+    display: flex;
+    background: rgba(16, 22, 28, 0.85);
+    border: 2px solid #394856;
+    border-radius: 10px;
+    padding: 4px;
+    gap: 4px;
+  }
+  .sort-btn {
+    appearance: none;
+    background: transparent;
+    border: none;
+    color: #b5c3cf;
+    padding: 7px 11px;
+    border-radius: 6px;
+    font-family: var(--font-ui);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .sort-btn.active {
+    background: #2f4050;
+    color: #fff;
+  }
+
+  .deck-stack {
+    position: absolute;
+    right: 6px;
+    bottom: 2px;
+    width: 72px;
+    height: 94px;
+    cursor: pointer;
+    border-radius: 8px;
+    background: linear-gradient(135deg, #a61c2c 0%, #6d101b 100%);
+    border: 3px solid var(--ivory);
+    box-shadow: 0 3px 0 #d4c9af, 0 6px 0 #5b0f17, 0 10px 18px rgba(0, 0, 0, 0.5);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.14s ease;
+  }
+  .deck-stack:hover { transform: translateY(-4px) rotate(-2deg); }
+  .deck-stack-num {
+    font-family: var(--font-num);
+    font-size: 16px;
+    font-weight: 900;
+    color: #fff;
+    font-variant-numeric: tabular-nums;
+  }
+  .deck-stack-lbl {
+    font-size: 10.5px;
+    color: #ffd7b3;
+    font-weight: 700;
+  }
+
+  /* Blind Select Screen */
+  .blind-grid {
+    display: flex;
+    gap: 16px;
+    align-items: stretch;
+    justify-content: center;
+    width: 100%;
+    max-width: 820px;
+  }
+  .blind-card {
+    flex: 1;
+    max-width: 248px;
+    background: rgba(21, 29, 36, 0.96);
+    border: 3px solid #445666;
+    border-radius: 14px;
+    padding: 16px 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 10px;
+    box-shadow: 0 8px 0 rgba(0, 0, 0, 0.42);
+    transition: transform 0.16s ease, opacity 0.16s ease;
+  }
+  .blind-card.active {
+    border-color: var(--gold);
+    transform: translateY(-6px);
+    box-shadow: 0 10px 0 rgba(166, 114, 5, 0.48), 0 18px 34px rgba(0, 0, 0, 0.55);
+  }
+  .blind-card.boss.active {
+    border-color: #ff5c6c;
+    box-shadow: 0 10px 0 rgba(158, 31, 43, 0.55), 0 18px 34px rgba(0, 0, 0, 0.55);
+  }
+  .blind-card.done, .blind-card.locked {
+    opacity: 0.56;
+  }
+  .blind-coin {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-num);
+    font-weight: 900;
+    font-size: 13px;
+    color: #fff;
+    border: 4px solid #fff;
+    box-shadow: 0 4px 0 rgba(0, 0, 0, 0.45);
+  }
+  .blind-coin.small { background: #2f80ed; }
+  .blind-coin.big { background: #e67e22; }
+  .blind-coin.boss { background: #c92a38; }
+  .blind-card-name { font-size: 18px; font-weight: 900; }
+  .blind-card-goal {
+    font-family: var(--font-num);
+    font-size: 24px;
+    font-weight: 900;
+    color: var(--gold);
+    font-variant-numeric: tabular-nums;
+  }
+  .blind-card-desc {
+    font-size: 12.5px;
+    color: #cfdbe6;
+    line-height: 1.45;
+    min-height: 36px;
+  }
+  .blind-reward-txt {
+    font-family: var(--font-num);
+    font-size: 13px;
+    font-weight: 700;
+    color: #ffd866;
+  }
+  .blind-card-actions {
+    margin-top: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 100%;
+  }
+
+  /* Shop Screen */
+  .shop-panel {
+    width: 100%;
+    max-width: 780px;
+    background: rgba(16, 23, 30, 0.95);
+    border: 3px solid #4c647a;
+    border-radius: 16px;
+    padding: 16px 20px;
+    box-shadow: 0 10px 0 rgba(0, 0, 0, 0.45), 0 24px 48px rgba(0, 0, 0, 0.5);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .shop-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 2px solid #2b3a47;
+    padding-bottom: 10px;
+  }
+  .shop-title {
+    font-size: 22px;
+    font-weight: 900;
+    color: var(--gold);
+    letter-spacing: 0.03em;
+  }
+  .shop-sub {
+    font-size: 12.5px;
+    color: var(--text-muted);
+  }
+  .shop-rows {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  .shop-shelf {
+    background: rgba(255, 255, 255, 0.03);
+    border: 2px solid #2c3b49;
+    border-radius: 12px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .shelf-label {
+    font-size: 12px;
+    font-weight: 900;
+    color: #c2d1de;
+    letter-spacing: 0.02em;
+  }
+  .shop-items-grid {
+    display: flex;
+    gap: 14px;
+    justify-content: center;
+    min-height: 204px;
+    align-items: flex-start;
+  }
+  .shop-item-slot {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 7px;
+    width: 124px;
+  }
+  .shop-item-name {
+    font-size: 12px;
+    font-weight: 900;
+    color: #fff;
+    text-align: center;
+    line-height: 1.25;
+  }
+  .shop-item-sub {
+    font-size: 11px;
+    color: #9fb0bd;
+    text-align: center;
+    line-height: 1.25;
+    min-height: 26px;
+  }
+  .planet-card {
+    width: 112px;
+    height: 154px;
+  }
+  .planet-card .tilt-inner {
+    background: linear-gradient(180deg, #1b2f4d 0%, #101b2e 100%);
+    border: 3px solid #76b6ff;
+    box-shadow: 0 5px 0 #132c4d, 0 8px 18px rgba(0, 0, 0, 0.45);
+    overflow: hidden;
+  }
+  .planet-card svg { width: 100%; height: 100%; display: block; }
+  .shop-sold {
+    width: 112px;
+    height: 154px;
+    border: 2px dashed #3e4e5e;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #6b7c8c;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .shop-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-top: 6px;
+    border-top: 2px solid #2b3a47;
+  }
+
+  /* Blind Clear Ticket */
+  .cashout-box {
+    width: 100%;
+    max-width: 440px;
+    background: rgba(18, 25, 32, 0.96);
+    border: 3px solid var(--gold);
+    border-radius: 16px;
+    padding: 20px 22px;
+    box-shadow: 0 10px 0 rgba(0, 0, 0, 0.5);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    text-align: center;
+  }
+  .cashout-title { font-size: 26px; font-weight: 900; color: var(--gold); }
+  .cashout-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 0;
+    border-top: 2px dashed #394856;
+    border-bottom: 2px dashed #394856;
+  }
+  .cashout-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 14px;
+    color: #e1e8ee;
+  }
+  .cashout-row strong {
+    font-family: var(--font-num);
+    color: var(--gold);
+    font-variant-numeric: tabular-nums;
+  }
+  .cashout-total {
+    font-family: var(--font-num);
+    font-size: 28px;
+    font-weight: 900;
+    color: var(--gold);
+  }
+
+  /* Fullscreen Title Overlay */
+  .title-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 22px;
+    padding: 24px;
+    background: radial-gradient(circle at center, rgba(10, 36, 28, 0.16) 0%, rgba(5, 16, 13, 0.68) 100%);
+  }
+  .title-fan {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 150px;
+  }
+  .title-fan .fan-item {
+    margin: 0 -16px;
+    filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.55));
+    transition: transform 0.25s ease;
+  }
+  .title-fan .fan-item:hover { transform: translateY(-14px) scale(1.06) !important; z-index: 10; }
+  .title-logo {
+    font-size: clamp(44px, 6.2vw, 76px);
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    color: #fff;
+    text-shadow: 0 6px 0 #8d1b25, 0 12px 30px rgba(0, 0, 0, 0.72);
+    line-height: 1;
+    margin: 0;
+  }
+  .title-sub {
+    font-size: 16px;
+    color: #e4ede9;
+    text-align: center;
+    max-width: 560px;
+    line-height: 1.5;
+    margin: -10px 0 0;
+  }
+  .title-records {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 13.5px;
+    color: #f4d98c;
+    font-family: var(--font-num);
+    font-weight: 700;
+  }
+  .title-records .sep { color: rgba(255, 255, 255, 0.35); }
+  .title-cta-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  /* End Screens */
+  .end-card {
+    width: 100%;
+    max-width: 480px;
+    background: rgba(18, 25, 32, 0.97);
+    border: 3px solid var(--gold);
+    border-radius: 16px;
+    padding: 24px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    box-shadow: 0 12px 0 rgba(0, 0, 0, 0.55);
+  }
+  .end-card.loss { border-color: #e63946; }
+  .end-title { font-size: 32px; font-weight: 900; color: var(--gold); }
+  .end-card.loss .end-title { color: #ff6b77; }
+  .end-stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .end-stat {
+    background: #141c23;
+    border: 2px solid #2e3b47;
+    border-radius: 10px;
+    padding: 10px;
+  }
+  .end-stat-l { font-size: 11.5px; color: var(--text-muted); }
+  .end-stat-v {
+    margin-top: 3px;
+    font-family: var(--font-num);
+    font-size: 19px;
+    font-weight: 900;
+    color: #fff;
+  }
+
+  /* Modals */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(4, 10, 14, 0.72);
+    z-index: 150;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-box {
+    width: 100%;
+    max-width: 680px;
+    max-height: 84vh;
+    background: #19222a;
+    border: 3px solid #4f6375;
+    border-radius: 14px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.75);
+  }
+  .modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 13px 18px;
+    background: #121a20;
+    border-bottom: 2px solid #2e3c49;
+  }
+  .modal-title { font-size: 18px; font-weight: 900; color: #fff; }
+  .modal-close {
+    appearance: none;
+    background: #2b3845;
+    border: 2px solid #465868;
+    color: #fff;
+    border-radius: 7px;
+    padding: 5px 12px;
+    font-weight: 900;
+    cursor: pointer;
+    font-family: var(--font-ui);
+  }
+  .modal-body {
+    padding: 16px 18px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .hand-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.5px;
+  }
+  .hand-table th {
+    text-align: left;
+    color: var(--text-muted);
+    font-size: 12px;
+    padding: 6px 8px;
+    border-bottom: 2px solid #2e3c49;
+  }
+  .hand-table td {
+    padding: 8px;
+    border-bottom: 1px solid #26323d;
+    font-variant-numeric: tabular-nums;
+  }
+  .tbl-chips { color: #67adff; font-family: var(--font-num); font-weight: 900; }
+  .tbl-mult { color: #ff7682; font-family: var(--font-num); font-weight: 900; }
+  .tbl-lvl { color: var(--gold); font-family: var(--font-num); font-weight: 900; }
+
+  .deck-matrix {
+    display: grid;
+    grid-template-columns: repeat(13, 1fr);
+    gap: 4px;
+    margin-top: 4px;
+  }
+  .dm-cell {
+    aspect-ratio: 3 / 4;
+    border-radius: 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-num);
+    font-size: 11px;
+    font-weight: 900;
+    border: 1px solid #3c4b59;
+    background: var(--ivory);
+    color: var(--black-suit);
+  }
+  .dm-cell.red { color: var(--red-suit); }
+  .dm-cell.used {
+    background: #141b21;
+    color: #465664;
+    border-color: #25303a;
+    text-decoration: line-through;
+  }
+
+  .patch-entry {
+    background: #131b22;
+    border: 2px solid #2c3b48;
+    border-radius: 10px;
+    padding: 12px 14px;
+  }
+  .patch-ver {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 7px;
+  }
+  .patch-ver strong {
+    font-family: var(--font-num);
+    color: var(--gold);
+    font-size: 15px;
+  }
+  .patch-ver span {
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+  .patch-entry ul {
+    margin: 0;
+    padding-left: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 13px;
+    color: #dce6ee;
+    line-height: 1.45;
+  }
+
+  /* Joker sell popover bar inside rail */
+  .joker-sell-btn {
+    position: absolute;
+    bottom: -10px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #9e1f2b;
+    border: 2px solid #ff8b96;
+    color: #fff;
+    font-family: var(--font-num);
+    font-size: 10.5px;
+    font-weight: 900;
+    padding: 2px 7px;
+    border-radius: 6px;
+    cursor: pointer;
+    white-space: nowrap;
+    z-index: 50;
+    box-shadow: 0 3px 6px rgba(0, 0, 0, 0.5);
+  }
+  .joker-sell-btn:hover { background: #c92a38; }
+
+  .toast {
+    position: fixed;
+    top: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #141c23;
+    border: 2px solid var(--gold);
+    color: #fff;
+    padding: 8px 16px;
+    border-radius: 9px;
+    font-size: 13px;
+    font-weight: 700;
+    z-index: 250;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.55);
+    animation: toastIn 0.2s ease;
+    pointer-events: none;
+  }
+  @keyframes toastIn {
+    from { opacity: 0; transform: translate(-50%, -10px); }
+    to { opacity: 1; transform: translate(-50%, 0); }
+  }
+
+  .hidden { display: none !important; }
+
+  @media (max-width: 1120px) {
+    .sidebar { width: 224px; min-width: 224px; padding: 9px; }
+    .play-card { width: 80px; height: 112px; margin-left: -12px; }
+    .hand-row { height: 138px; }
+    .joker-card { width: 72px; height: 100px; }
+    .joker-slot-empty { width: 72px; height: 100px; }
+    .joker-rail-wrap { min-height: 118px; }
+    .rail-meta { height: 100px; }
+    .shop-rows { grid-template-columns: 1fr; }
+    .deck-stack { width: 58px; height: 78px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .joker-card.triggering,
+    .play-card.scoring-card.bouncing,
+    .float-pop,
+    .big-score-banner,
+    #app.shake-sm,
+    #app.shake-lg {
+      animation: none !important;
+    }
+  }
+</style>
+</head>
+<body class="crt-on">
+<canvas id="swirl-canvas"></canvas>
+
+<div class="crt-layer" aria-hidden="true">
+  <div class="crt-scanlines"></div>
+  <div class="crt-vignette"></div>
+</div>
+
+<!-- Title Screen -->
+<div id="title-screen" class="title-screen">
+  <div class="title-fan" id="title-fan"></div>
+  <h1 class="title-logo">Felt Joker</h1>
+  <p class="title-sub">เกมไพ่ Roguelike Poker Deckbuilder แนว Balatro<br>สะสมการ์ด Joker, อัปเกรดหน้าไพ่ด้วย Planet และปั้นคอมโบ Chips × Mult ให้ทะลุ 8 Ante</p>
+  <div class="title-records" id="title-records"></div>
+  <div class="title-cta-row">
+    <button class="game-btn gold" id="btn-start-run" style="padding:14px 36px; font-size:18px;">Play Run</button>
+    <button class="hud-btn" id="btn-title-patch" style="padding:13px 18px; font-size:13.5px;">Note Patch</button>
+    <button class="hud-btn" id="btn-title-crt" style="padding:13px 16px; font-size:13.5px;">CRT: ON</button>
+    <button class="hud-btn" id="btn-title-sound" style="padding:13px 16px; font-size:13.5px;">Sound: ON</button>
+    <button class="hud-btn gold" id="btn-title-export" style="padding:13px 16px; font-size:13.5px;">Export HTML</button>
+  </div>
+</div>
+
+<!-- Active Game Shell -->
+<div id="app" class="hidden">
+  <aside class="sidebar">
+    <div class="brand-row">
+      <div class="brand-mark">
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="2" y="2" width="20" height="20" rx="5" fill="#e63946" stroke="#f7f2e4" stroke-width="2"/>
+          <path d="M12 5 L17 12 L12 19 L7 12 Z" fill="#f4b41a"/>
+        </svg>
+        <span>Felt Joker</span>
+      </div>
+      <span class="ver-label">v1.0.0</span>
+    </div>
+
+    <div class="panel-box blind-banner" id="hud-blind-box">
+      <div class="blind-title" id="hud-blind-name">Small Blind</div>
+      <div class="blind-sub" id="hud-blind-sub">ทำคะแนนให้ถึงเป้าหมาย</div>
+      <div class="blind-goal-row">
+        <span>Target</span>
+        <span class="blind-goal-num" id="hud-target">300</span>
+      </div>
+    </div>
+
+    <div class="panel-box score-box">
+      <div class="score-top">
+        <span class="score-label">Round Score</span>
+        <span class="score-val" id="hud-score">0</span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill" id="hud-progress"></div>
+      </div>
+    </div>
+
+    <div class="panel-box formula-box">
+      <div class="formula-hand-row">
+        <span class="formula-hand-name" id="hud-hand-name">เลือกไพ่</span>
+        <span class="formula-hand-lvl" id="hud-hand-lvl"></span>
+      </div>
+      <div class="formula-math">
+        <div class="chip-num" id="hud-chips">0</div>
+        <span class="formula-x">×</span>
+        <div class="mult-num" id="hud-mult">0</div>
+      </div>
+      <div class="formula-total" id="hud-formula-total"></div>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-cell">
+        <div class="stat-cell-label">Hands</div>
+        <div class="stat-cell-val stat-blue" id="hud-hands">4</div>
+      </div>
+      <div class="stat-cell">
+        <div class="stat-cell-label">Discards</div>
+        <div class="stat-cell-val stat-red" id="hud-discards">3</div>
+      </div>
+      <div class="stat-cell wide">
+        <div class="stat-cell-label">Money</div>
+        <div class="stat-cell-val stat-gold" id="hud-money">$4</div>
+      </div>
+      <div class="stat-cell">
+        <div class="stat-cell-label">Ante</div>
+        <div class="stat-cell-val" id="hud-ante">1/8</div>
+      </div>
+      <div class="stat-cell">
+        <div class="stat-cell-label">Round</div>
+        <div class="stat-cell-val" id="hud-round">1</div>
+      </div>
+    </div>
+
+    <div class="hud-actions">
+      <button class="hud-btn" id="btn-run-info">Run Info</button>
+      <button class="hud-btn" id="btn-patch-notes">Note Patch</button>
+      <button class="hud-btn" id="btn-toggle-sound">Sound: ON</button>
+      <button class="hud-btn" id="btn-toggle-crt">CRT: ON</button>
+      <button class="hud-btn gold span-2" id="btn-export-html">Export Single HTML</button>
+      <button class="hud-btn span-2" id="btn-new-run-side">Restart Run</button>
+    </div>
+  </aside>
+
+  <main class="main-arena">
+    <!-- Top Joker Rail -->
+    <div class="joker-rail-wrap">
+      <div class="joker-rail" id="joker-rail"></div>
+      <div class="rail-meta">
+        <div class="rail-count" id="joker-count">Jokers 0/5</div>
+        <div class="rail-hint">ชี้ดูรายละเอียด<br>คลิกเพื่อขาย</div>
+      </div>
+    </div>
+
+    <!-- Center Dynamic Stage -->
+    <section class="center-stage" id="center-stage"></section>
+
+    <!-- Bottom Hand Section -->
+    <section class="hand-section" id="hand-section">
+      <div class="hand-row" id="hand-row"></div>
+      <div class="controls-bar">
+        <button class="game-btn play" id="btn-play" disabled>Play Hand</button>
+        <div class="sort-group">
+          <button class="sort-btn active" id="btn-sort-rank">Sort Rank</button>
+          <button class="sort-btn" id="btn-sort-suit">Sort Suit</button>
+        </div>
+        <button class="game-btn discard" id="btn-discard" disabled>Discard</button>
+        <div class="deck-stack" id="deck-stack" title="คลิกเพื่อดูไพ่ที่เหลือในสำรับ">
+          <div class="deck-stack-num" id="deck-count">52/52</div>
+          <div class="deck-stack-lbl">Deck</div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- Tooltip -->
+<div id="tooltip">
+  <div class="tt-name" id="tt-name"></div>
+  <div class="tt-meta" id="tt-meta"></div>
+  <div class="tt-desc" id="tt-desc"></div>
+  <div class="tt-foot" id="tt-foot"></div>
+</div>
+
+<!-- Modal -->
+<div class="modal-backdrop" id="modal-backdrop">
+  <div class="modal-box" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <div class="modal-title" id="modal-title">Info</div>
+      <button class="modal-close" id="modal-close">ปิด (Esc)</button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ============================================================
+     1. PATCH NOTES (อัปเดตทุกครั้งที่มีแพทช์ใหม่)
+     ============================================================ */
+  const PATCH_NOTES = [
+    {
+      version: 'v1.0.0',
+      date: '2026-12-22',
+      title: 'เปิดตัวเวอร์ชันแรก (Initial Release)',
+      items: [
+        'สำรับไพ่ 52 ใบ จั่วขึ้นมือ 8 ใบ เลือกเล่นหรือทิ้งได้สูงสุด 5 ใบ พร้อมตรวจจับหน้าไพ่โป๊กเกอร์ครบทุกแบบ (รวม Straight แบบ A-2-3-4-5 และ Royal Flush)',
+        'ระบบคำนวณแต้ม Chips × Mult แบบเด้งแอนิเมชันทีละใบจากซ้ายไปขวา พร้อมตัวเลขลอยและเสียงสังเคราะห์ Web Audio API ไต่ระดับพิตช์',
+        'ด่าน Blind 3 ระดับต่อ 1 Ante (Small, Big, Boss Blind) พร้อม Boss Modifier 7 แบบ และเล่นได้ครบ 8 Ante รวมถึง Endless Mode',
+        'หน้าร้านค้าหลังจบด่าน: การ์ด Joker, การ์ดอัปเกรดหน้าไพ่ Planet 9 ชนิด, ปุ่ม Reroll (ราคาเพิ่มตามจำนวนครั้งในร้าน) และขาย Joker',
+        'การ์ด Joker เริ่มต้น 10 แบบ ภาพประกอบ inline SVG สไตล์เรขาคณิต/Pixel Art พร้อมเอฟเฟกต์เอียง 3 มิติและแสงสะท้อน Foil ตามเมาส์',
+        'พื้นหลังลายคลื่นหมุนเคลื่อนไหวบน HTML5 Canvas, โหมด CRT Scanlines เปิด/ปิดได้ และปุ่ม Export HTML ไฟล์เดียวแบบออฟไลน์'
+      ]
+    }
+  ];
+
+  /* ============================================================
+     2. STATIC GAME DATA
+     ============================================================ */
+  const SUITS = [
+    { id: 'S', sym: '♠', name: 'Spades', color: '#1e242b', red: false, order: 4 },
+    { id: 'H', sym: '♥', name: 'Hearts', color: '#d12c38', red: true, order: 3 },
+    { id: 'C', sym: '♣', name: 'Clubs', color: '#1d5e3c', red: false, order: 2 },
+    { id: 'D', sym: '♦', name: 'Diamonds', color: '#d96b14', red: true, order: 1 }
+  ];
+  const SUIT_MAP = Object.fromEntries(SUITS.map(s => [s.id, s]));
+
+  const RANK_LABELS = {
+    2:'2',3:'3',4:'4',5:'5',6:'6',7:'7',8:'8',9:'9',10:'10',
+    11:'J',12:'Q',13:'K',14:'A'
+  };
+
+  function baseCardChips(rank) {
+    if (rank === 14) return 11;
+    if (rank >= 11) return 10;
+    return rank;
+  }
+
+  const HAND_DEFS = [
+    { id: 'Straight Flush',  label: 'Straight Flush',  baseChips: 100, baseMult: 8,  lvlChips: 40, lvlMult: 4, planet: 'Neptune' },
+    { id: 'Four of a Kind',  label: 'Four of a Kind',  baseChips: 60,  baseMult: 7,  lvlChips: 30, lvlMult: 3, planet: 'Mars' },
+    { id: 'Full House',      label: 'Full House',      baseChips: 40,  baseMult: 4,  lvlChips: 25, lvlMult: 2, planet: 'Earth' },
+    { id: 'Flush',           label: 'Flush',           baseChips: 35,  baseMult: 4,  lvlChips: 15, lvlMult: 2, planet: 'Jupiter' },
+    { id: 'Straight',        label: 'Straight',        baseChips: 30,  baseMult: 4,  lvlChips: 30, lvlMult: 3, planet: 'Saturn' },
+    { id: 'Three of a Kind', label: 'Three of a Kind', baseChips: 30,  baseMult: 3,  lvlChips: 20, lvlMult: 2, planet: 'Venus' },
+    { id: 'Two Pair',        label: 'Two Pair',        baseChips: 20,  baseMult: 2,  lvlChips: 20, lvlMult: 1, planet: 'Uranus' },
+    { id: 'Pair',            label: 'Pair',            baseChips: 10,  baseMult: 2,  lvlChips: 15, lvlMult: 1, planet: 'Mercury' },
+    { id: 'High Card',       label: 'High Card',       baseChips: 5,   baseMult: 1,  lvlChips: 10, lvlMult: 1, planet: 'Pluto' }
+  ];
+  const HAND_MAP = Object.fromEntries(HAND_DEFS.map(h => [h.id, h]));
+
+  const PLANETS = [
+    { id: 'pluto',   name: 'Pluto',   hand: 'High Card',       cost: 3, c1: '#7e9ec7', c2: '#39557a', ring: false },
+    { id: 'mercury', name: 'Mercury', hand: 'Pair',            cost: 3, c1: '#b8c3ce', c2: '#5d6b78', ring: false },
+    { id: 'uranus',  name: 'Uranus',  hand: 'Two Pair',        cost: 3, c1: '#68e2e8', c2: '#238a9e', ring: true  },
+    { id: 'venus',   name: 'Venus',   hand: 'Three of a Kind', cost: 3, c1: '#f0b86c', c2: '#b36b24', ring: false },
+    { id: 'saturn',  name: 'Saturn',  hand: 'Straight',        cost: 3, c1: '#e6c675', c2: '#9a7a30', ring: true  },
+    { id: 'jupiter', name: 'Jupiter', hand: 'Flush',           cost: 3, c1: '#e0895e', c2: '#9e4527', ring: false },
+    { id: 'earth',   name: 'Earth',   hand: 'Full House',      cost: 3, c1: '#4aa3df', c2: '#2a9d63', ring: false },
+    { id: 'mars',    name: 'Mars',    hand: 'Four of a Kind',  cost: 3, c1: '#e05347', c2: '#8c231c', ring: false },
+    { id: 'neptune', name: 'Neptune', hand: 'Straight Flush',  cost: 3, c1: '#4876f2', c2: '#22368a', ring: true  }
+  ];
+
+  const JOKERS = [
+    {
+      id: 'classic', name: 'Classic Joker', rarity: 'Common', cost: 4,
+      desc: 'เพิ่ม +4 Mult ทุกครั้งที่เล่นมือ',
+      trigger: 'hand',
+      evalHand: () => ({ mult: 4, text: '+4 Mult' })
+    },
+    {
+      id: 'greedy', name: 'Greedy Joker', rarity: 'Common', cost: 5,
+      desc: 'ไพ่ดอก ♦ Diamonds ที่นับแต้มแต่ละใบ +3 Mult',
+      trigger: 'card',
+      evalCard: (c) => c.suit === 'D' ? { mult: 3, text: '+3 Mult' } : null
+    },
+    {
+      id: 'lusty', name: 'Lusty Joker', rarity: 'Common', cost: 5,
+      desc: 'ไพ่ดอก ♥ Hearts ที่นับแต้มแต่ละใบ +3 Mult',
+      trigger: 'card',
+      evalCard: (c) => c.suit === 'H' ? { mult: 3, text: '+3 Mult' } : null
+    },
+    {
+      id: 'wrathful', name: 'Wrathful Joker', rarity: 'Common', cost: 5,
+      desc: 'ไพ่ดอก ♠ Spades ที่นับแต้มแต่ละใบ +3 Mult',
+      trigger: 'card',
+      evalCard: (c) => c.suit === 'S' ? { mult: 3, text: '+3 Mult' } : null
+    },
+    {
+      id: 'gluttonous', name: 'Gluttonous Joker', rarity: 'Common', cost: 5,
+      desc: 'ไพ่ดอก ♣ Clubs ที่นับแต้มแต่ละใบ +3 Mult',
+      trigger: 'card',
+      evalCard: (c) => c.suit === 'C' ? { mult: 3, text: '+3 Mult' } : null
+    },
+    {
+      id: 'jolly', name: 'Jolly Joker', rarity: 'Common', cost: 4,
+      desc: 'เพิ่ม +8 Mult หากมือที่เล่นมี Pair',
+      trigger: 'hand',
+      evalHand: (ctx) => ctx.containsPair ? { mult: 8, text: '+8 Mult' } : null
+    },
+    {
+      id: 'crafty', name: 'Crafty Joker', rarity: 'Common', cost: 5,
+      desc: 'เพิ่ม +80 Chips หากมือที่เล่นมี Flush',
+      trigger: 'hand',
+      evalHand: (ctx) => ctx.containsFlush ? { chips: 80, text: '+80 Chips' } : null
+    },
+    {
+      id: 'half', name: 'Half Joker', rarity: 'Common', cost: 5,
+      desc: 'เพิ่ม +20 Mult หากเลือกเล่นไพ่ไม่เกิน 3 ใบ',
+      trigger: 'hand',
+      evalHand: (ctx) => ctx.playedCount <= 3 ? { mult: 20, text: '+20 Mult' } : null
+    },
+    {
+      id: 'banner', name: 'Banner', rarity: 'Uncommon', cost: 6,
+      desc: 'เพิ่ม +30 Chips ต่อจำนวน Discard ที่เหลืออยู่',
+      trigger: 'hand',
+      evalHand: (ctx) => ctx.discardsLeft > 0 ? { chips: ctx.discardsLeft * 30, text: '+' + (ctx.discardsLeft * 30) + ' Chips' } : null
+    },
+    {
+      id: 'fibonacci', name: 'Fibonacci', rarity: 'Uncommon', cost: 8,
+      desc: 'ไพ่เลข A, 2, 3, 5, 8 ที่นับแต้มแต่ละใบ +8 Mult',
+      trigger: 'card',
+      evalCard: (c) => [14, 2, 3, 5, 8].includes(c.rank) ? { mult: 8, text: '+8 Mult' } : null
+    }
+  ];
+  const JOKER_MAP = Object.fromEntries(JOKERS.map(j => [j.id, j]));
+
+  const BOSS_MODS = [
+    { id: 'club',    name: 'The Club',    suit: 'C', desc: 'ไพ่ดอก ♣ Clubs ทั้งหมดถูก Debuff (ไม่นับ Chips และโบนัสไพ่)' },
+    { id: 'goad',    name: 'The Goad',    suit: 'S', desc: 'ไพ่ดอก ♠ Spades ทั้งหมดถูก Debuff (ไม่นับ Chips และโบนัสไพ่)' },
+    { id: 'window',  name: 'The Window',  suit: 'D', desc: 'ไพ่ดอก ♦ Diamonds ทั้งหมดถูก Debuff (ไม่นับ Chips และโบนัสไพ่)' },
+    { id: 'head',    name: 'The Head',    suit: 'H', desc: 'ไพ่ดอก ♥ Hearts ทั้งหมดถูก Debuff (ไม่นับ Chips และโบนัสไพ่)' },
+    { id: 'psychic', name: 'The Psychic', desc: 'ต้องเลือกเล่นครบ 5 ใบเท่านั้นจึงจะนับแต้ม' },
+    { id: 'needle',  name: 'The Needle',  desc: 'เล่นได้เพียง 1 มือในด่านนี้ (เป้าหมายคะแนนลดเหลือ 0.5×)' },
+    { id: 'wall',    name: 'The Wall',    desc: 'เป้าหมายคะแนนเพิ่มขึ้นเป็น 2 เท่าของ Boss ปกติ' }
+  ];
+
+  const ANTE_BASE = [300, 800, 2000, 5000, 11000, 20000, 35000, 50000];
+
+  function getAnteBase(ante) {
+    if (ante <= ANTE_BASE.length) return ANTE_BASE[ante - 1];
+    let val = ANTE_BASE[ANTE_BASE.length - 1];
+    for (let i = ANTE_BASE.length; i < ante; i++) {
+      val = Math.round((val * 1.85) / 100) * 100;
+    }
+    return val;
+  }
+
+  /* ============================================================
+     3. WEB AUDIO API SYNTHESIZER
+     ============================================================ */
+  const AudioFX = (() => {
+    let ctx = null;
+    const pentatonic = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25, 783.99, 880.00, 1046.5];
+
+    function ensure() {
+      if (!state.settings.soundOn) return null;
+      if (!ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        ctx = new AC();
+      }
+      if (ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
+      return ctx;
+    }
+
+    function tone(freq, dur, type = 'triangle', vol = 0.14, slide = 0, delay = 0) {
+      const c = ensure();
+      if (!c) return;
+      const t = c.currentTime + delay;
+      const o = c.createOscillator();
+      const g = c.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, t);
+      if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, freq + slide), t + dur);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(vol, t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g);
+      g.connect(c.destination);
+      o.start(t);
+      o.stop(t + dur + 0.02);
+    }
+
+    return {
+      unlock: () => ensure(),
+      select: () => tone(520, 0.055, 'triangle', 0.11, 140),
+      deselect: () => tone(420, 0.05, 'triangle', 0.09, -110),
+      sort: () => {
+        tone(340, 0.045, 'square', 0.05, 80, 0);
+        tone(460, 0.045, 'square', 0.05, 90, 0.03);
+      },
+      discard: () => {
+        tone(240, 0.08, 'sawtooth', 0.07, -120, 0);
+        tone(170, 0.09, 'triangle', 0.07, -70, 0.04);
+      },
+      deal: (i = 0) => tone(360 + i * 24, 0.045, 'triangle', 0.06, 90, i * 0.015),
+      chipTick: (step = 0) => {
+        const f = pentatonic[Math.min(pentatonic.length - 1, step)];
+        tone(f, 0.11, 'sine', 0.15, 35);
+        tone(f * 2, 0.07, 'triangle', 0.05, 0);
+      },
+      multTick: (step = 0) => {
+        const f = 190 + Math.min(step, 8) * 32;
+        tone(f, 0.13, 'sawtooth', 0.09, 60);
+        tone(f * 1.5, 0.11, 'triangle', 0.08, 40, 0.01);
+      },
+      debuff: () => tone(135, 0.14, 'square', 0.08, -50),
+      scorePop: (val) => {
+        const big = val >= 1000;
+        tone(330, 0.18, 'triangle', big ? 0.16 : 0.12, 160, 0);
+        tone(440, 0.22, 'sine', big ? 0.14 : 0.1, 220, 0.04);
+        if (big) tone(659.25, 0.34, 'triangle', 0.14, 0, 0.08);
+        if (val >= 5000) tone(880, 0.42, 'sine', 0.12, 0, 0.13);
+      },
+      coin: () => {
+        tone(987.77, 0.08, 'square', 0.07, 0, 0);
+        tone(1318.51, 0.18, 'triangle', 0.11, 0, 0.06);
+      },
+      reroll: () => {
+        tone(300, 0.06, 'triangle', 0.09, 120, 0);
+        tone(420, 0.06, 'triangle', 0.09, 160, 0.05);
+        tone(560, 0.09, 'triangle', 0.09, 200, 0.10);
+      },
+      blindClear: () => {
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, 0.28, 'triangle', 0.12, 0, i * 0.08));
+      },
+      victory: () => {
+        [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => tone(f, 0.38, 'triangle', 0.13, 0, i * 0.09));
+      },
+      gameOver: () => {
+        [330, 293.66, 261.63, 196].forEach((f, i) => tone(f, 0.28, 'sawtooth', 0.07, -30, i * 0.12));
+      },
+      error: () => tone(160, 0.14, 'square', 0.07, -40)
+    };
+  })();
+
+  /* ============================================================
+     4. SVG ART ENGINE (10 JOKERS + 9 PLANETS + 52 PLAYING CARDS)
+     ============================================================ */
+  function jokerSvg(id) {
+    const bgMap = {
+      classic:    ['#2e548a', '#f4ede0'],
+      greedy:     ['#5e4309', '#f7e5b2'],
+      lusty:      ['#631828', '#f9dde3'],
+      wrathful:   ['#20294d', '#dbe4f7'],
+      gluttonous: ['#14472c', '#d8f2e4'],
+      jolly:      ['#693513', '#faead6'],
+      crafty:     ['#2d244d', '#ece6fa'],
+      half:       ['#363e47', '#f0ece1'],
+      banner:     ['#1b4561', '#e0eef7'],
+      fibonacci:  ['#214038', '#e8f5ee']
+    };
+    const [accent, cream] = bgMap[id] || ['#334155', '#f5f0e6'];
+    let art = '';
+
+    if (id === 'classic') {
+      art = `
+        <rect x="8" y="8" width="72" height="106" rx="5" fill="${cream}"/>
+        <polygon points="44,16 74,61 44,106 14,61" fill="${accent}" opacity="0.16"/>
+        <rect x="20" y="34" width="12" height="12" fill="#e63946"/>
+        <rect x="56" y="34" width="12" height="12" fill="#2f80ed"/>
+        <path d="M24 44 L36 30 L44 46 L52 30 L64 44 L60 56 L28 56 Z" fill="#f4b41a" stroke="#1e242b" stroke-width="2.5"/>
+        <rect x="28" y="54" width="32" height="30" rx="8" fill="#fff" stroke="#1e242b" stroke-width="2.5"/>
+        <rect x="35" y="62" width="5" height="6" fill="#1e242b"/>
+        <rect x="48" y="62" width="5" height="6" fill="#1e242b"/>
+        <path d="M35 74 Q44 82 53 74" fill="none" stroke="#e63946" stroke-width="3" stroke-linecap="round"/>
+        <path d="M24 94 L44 84 L64 94 L56 104 L32 104 Z" fill="#e63946" stroke="#1e242b" stroke-width="2"/>
+        <circle cx="44" cy="96" r="4" fill="#f4b41a"/>
+      `;
+    } else if (id === 'greedy') {
+      art = `
+        <rect x="8" y="8" width="72" height="106" rx="5" fill="${cream}"/>
+        <rect x="14" y="14" width="60" height="94" rx="4" fill="${accent}" opacity="0.14"/>
+        <polygon points="44,18 70,56 44,94 18,56" fill="#f4b41a" stroke="#7a4e00" stroke-width="3"/>
+        <polygon points="44,28 60,56 44,84 28,56" fill="#ffdf70"/>
+        <rect x="34" y="47" width="6" height="6" fill="#523500"/>
+        <rect x="48" y="47" width="6" height="6" fill="#523500"/>
+        <rect x="36" y="60" width="16" height="5" fill="#d96b14"/>
+        <rect x="16" y="20" width="8" height="8" fill="#d96b14" transform="rotate(45 20 24)"/>
+        <rect x="64" y="92" width="8" height="8" fill="#d96b14" transform="rotate(45 68 96)"/>
+        <text x="44" y="106" text-anchor="middle" font-size="11" font-weight="900" fill="#855300">♦ +3</text>
+      `;
+    } else if (id === 'lusty') {
+      art = `
+        <rect x="8" y="8" width="72" height="106" rx="5" fill="${cream}"/>
+        <circle cx="44" cy="56" r="28" fill="#e63946" opacity="0.14"/>
+        <path d="M44 86 C20 69 16 46 28 36 C36 29 42 36 44 41 C46 36 52 29 60 36 C72 46 68 69 44 86 Z" fill="#e63946" stroke="#6d101b" stroke-width="3"/>
+        <rect x="33" y="48" width="6" height="6" rx="1" fill="#fff"/>
+        <rect x="49" y="48" width="6" height="6" rx="1" fill="#fff"/>
+        <path d="M36 62 Q44 68 52 62" fill="none" stroke="#ffd7dc" stroke-width="3" stroke-linecap="round"/>
+        <polygon points="24,26 32,16 36,30" fill="#f4b41a" stroke="#6d101b" stroke-width="2"/>
+        <polygon points="64,26 56,16 52,30" fill="#f4b41a" stroke="#6d101b" stroke-width="2"/>
+        <text x="44" y="106" text-anchor="middle" font-size="11" font-weight="900" fill="#9e1f2b">♥ +3</text>
+      `;
+    } else if (id === 'wrathful') {
+      art = `
+        <rect x="8" y="8" width="72" height="106" rx="5" fill="${cream}"/>
+        <rect x="14" y="14" width="60" height="94" rx="4" fill="#1e242b" opacity="0.1"/>
+        <path d="M44 20 C22 44 18 62 30 70 C36 74 41 70 42 66 L36 86 L52 86 L46 66 C47 70 52 74 58 70 C70 62 66 44 44 20 Z" fill="#1e242b" stroke="#0d1115" stroke-width="2.5"/>
+        <path d="M30 48 L39 53 L31 57 Z" fill="#68d8ff"/>
+        <path d="M58 48 L49 53 L57 57 Z" fill="#68d8ff"/>
+        <path d="M18 22 L28 32 L22 36 L30 46" fill="none" stroke="#2f80ed" stroke-width="2.5"/>
+        <path d="M70 22 L60 32 L66 36 L58 46" fill="none" stroke="#2f80ed" stroke-width="2.5"/>
+        <text x="44" y="106" text-anchor="middle" font-size="11" font-weight="900" fill="#1e242b">♠ +3</text>
+      `;
+    } else if (id === 'gluttonous') {
+      art = `
+        <rect x="8" y="8" width="72" height="106" rx="5" fill="${cream}"/>
+        <circle cx="44" cy="56" r="28" fill="#1d8f56" opacity="0.14"/>
+        <circle cx="44" cy="37" r="14" fill="#1d8f56" stroke="#0e4a2c" stroke-width="2.5"/>
+        <circle cx="29" cy="57" r="14" fill="#1d8f56" stroke="#0e4a2c" stroke-width="2.5"/>
+        <circle cx="59" cy="57" r="14" fill="#1d8f56" stroke="#0e4a2c" stroke-width="2.5"/>
+        <rect x="39" y="64" width="10" height="22" fill="#0e4a2c"/>
+        <rect x="35" y="48" width="6" height="6" fill="#e8ffef"/>
+        <rect x="47" y="48" width="6" height="6" fill="#e8ffef"/>
+        <rect x="36" y="60" width="16" height="6" rx="2" fill="#0e4a2c"/>
+        <rect x="39" y="61" width="3" height="4" fill="#fff"/>
+        <rect x="46" y="61" width="3" height="4" fill="#fff"/>
+        <text x="44" y="106" text-anchor="middle" font-size="11" font-weight="900" fill="#145c38">♣ +3</text>
+      `;
+    } else if (id === 'jolly') {
+      art = `
+        <rect x="8" y="8" width="72" height="106" rx="5" fill="${cream}"/>
+        <rect x="14" y="24" width="32" height="58" rx="7" fill="#f4b41a" stroke="#1e242b" stroke-width="2.5" transform="rotate(-8 30 53)"/>
+        <rect x="42" y="24" width="32" height="58" rx="7" fill="#e67e22" stroke="#1e242b" stroke-width="2.5" transform="rotate(8 58 53)"/>
+        <circle cx="27" cy="48" r="3" fill="#1e242b"/>
+        <circle cx="35" cy="46" r="3" fill="#1e242b"/>
+        <path d="M24 58 Q31 66 38 56" fill="none" stroke="#1e242b" stroke-width="2.5" stroke-linecap="round"/>
+        <circle cx="53" cy="46" r="3" fill="#fff"/>
+        <circle cx="61" cy="48" r="3" fill="#fff"/>
+        <path d="M50 56 Q57 66 64 58" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>
+        <text x="44" y="104" text-anchor="middle" font-size="11" font-weight="900" fill="#8f460e">PAIR +8</text>
+      `;
+    } else if (id === 'crafty') {
+      art = `
+        <rect x="8" y="8" width="72" height="106" rx="5" fill="${cream}"/>
+        <rect x="16" y="20" width="28" height="36" fill="#2f80ed"/>
+        <rect x="44" y="20" width="28" height="36" fill="#e63946"/>
+        <rect x="16" y="56" width="28" height="36" fill="#1d8f56"/>
+        <rect x="44" y="56" width="28" height="36" fill="#f4b41a"/>
+        <text x="30" y="45" text-anchor="middle" font-size="22" fill="#fff">♠</text>
+        <text x="58" y="45" text-anchor="middle" font-size="22" fill="#fff">♥</text>
+        <text x="30" y="81" text-anchor="middle" font-size="22" fill="#fff">♣</text>
+        <text x="58" y="81" text-anchor="middle" font-size="22" fill="#1e242b">♦</text>
+        <rect x="16" y="20" width="56" height="72" fill="none" stroke="#1e242b" stroke-width="3"/>
+        <text x="44" y="107" text-anchor="middle" font-size="10.5" font-weight="900" fill="#2d244d">FLUSH +80</text>
+      `;
+    } else if (id === 'half') {
+      art = `
+        <rect x="8" y="8" width="72" height="106" rx="5" fill="#202830"/>
+        <path d="M8 13 Q8 8 13 8 L75 8 Q80 8 80 13 L80 62 L68 54 L56 66 L44 52 L32 64 L20 55 L8 62 Z" fill="${cream}" stroke="#1e242b" stroke-width="2"/>
+        <path d="M24 30 L36 18 L44 32 L52 18 L64 30 L60 40 L28 40 Z" fill="#e63946" stroke="#1e242b" stroke-width="2"/>
+        <rect x="33" y="45" width="6" height="6" fill="#1e242b"/>
+        <rect x="49" y="45" width="6" height="6" fill="#1e242b"/>
+        <path d="M12 76 L26 68 L38 78 L52 67 L66 77 L76 70" fill="none" stroke="#f4b41a" stroke-width="2.5" stroke-dasharray="4 3"/>
+        <text x="44" y="99" text-anchor="middle" font-size="12" font-weight="900" fill="#ffd866">≤3 CARDS</text>
+      `;
+    } else if (id === 'banner') {
+      art = `
+        <rect x="8" y="8" width="72" height="106" rx="5" fill="${cream}"/>
+        <rect x="20" y="18" width="6" height="80" fill="#5e4326"/>
+        <circle cx="23" cy="18" r="5" fill="#f4b41a" stroke="#5e4326" stroke-width="2"/>
+        <polygon points="26,22 74,38 26,56" fill="#2f80ed" stroke="#153c6e" stroke-width="2.5"/>
+        <polygon points="26,30 58,38 26,48" fill="#f4b41a"/>
+        <polygon points="26,60 66,72 26,84" fill="#e63946" stroke="#7d1721" stroke-width="2"/>
+        <rect x="32" y="68" width="8" height="8" fill="#fff" opacity="0.85"/>
+        <text x="44" y="106" text-anchor="middle" font-size="10.5" font-weight="900" fill="#1b4561">CHIPS × DSC</text>
+      `;
+    } else if (id === 'fibonacci') {
+      art = `
+        <rect x="8" y="8" width="72" height="106" rx="5" fill="${cream}"/>
+        <g transform="translate(14,18)">
+          <rect x="0" y="0" width="60" height="60" fill="#d9efe4" stroke="#1d4d3a" stroke-width="2"/>
+          <line x1="36" y1="0" x2="36" y2="60" stroke="#1d4d3a" stroke-width="2"/>
+          <line x1="36" y1="36" x2="60" y2="36" stroke="#1d4d3a" stroke-width="2"/>
+          <line x1="48" y1="36" x2="48" y2="60" stroke="#1d4d3a" stroke-width="2"/>
+          <path d="M0 60 A36 36 0 0 1 36 24 A24 24 0 0 1 60 48 A12 12 0 0 1 48 60" fill="none" stroke="#e63946" stroke-width="3.5"/>
+          <text x="18" y="34" text-anchor="middle" font-size="15" font-weight="900" fill="#143b2c">8</text>
+          <text x="48" y="24" text-anchor="middle" font-size="11" font-weight="900" fill="#143b2c">5</text>
+          <text x="54" y="51" text-anchor="middle" font-size="9" font-weight="900" fill="#143b2c">3</text>
+          <text x="42" y="51" text-anchor="middle" font-size="8" font-weight="900" fill="#143b2c">2</text>
+        </g>
+        <text x="44" y="96" text-anchor="middle" font-size="11" font-weight="900" fill="#1d4d3a">A·2·3·5·8</text>
+        <text x="44" y="108" text-anchor="middle" font-size="10.5" font-weight="900" fill="#c92a38">+8 MULT</text>
+      `;
+    }
+
+    return `<svg viewBox="0 0 88 122" aria-hidden="true">${art}</svg>`;
+  }
+
+  function planetSvg(p) {
+    const ringBack = p.ring
+      ? `<ellipse cx="44" cy="54" rx="34" ry="10" transform="rotate(-18 44 54)" fill="none" stroke="#f6e09e" stroke-width="5" opacity="0.55"/>`
+      : '';
+    const ringFront = p.ring
+      ? `<path d="M12 64 A34 10 -18 0 0 76 44" fill="none" stroke="#ffeab0" stroke-width="4"/>`
+      : '';
+    return `<svg viewBox="0 0 88 122" aria-hidden="true">
+      <rect width="88" height="122" fill="#111e33"/>
+      <circle cx="14" cy="18" r="1.5" fill="#fff" opacity="0.7"/>
+      <circle cx="72" cy="24" r="1.8" fill="#fff" opacity="0.8"/>
+      <circle cx="20" cy="84" r="1.2" fill="#9fd0ff" opacity="0.7"/>
+      <circle cx="74" cy="78" r="1.5" fill="#fff" opacity="0.6"/>
+      ${ringBack}
+      <circle cx="44" cy="54" r="24" fill="${p.c1}"/>
+      <path d="M26 42 Q44 34 62 46 Q44 58 26 42 Z" fill="${p.c2}" opacity="0.55"/>
+      <path d="M23 58 Q44 50 65 62 A24 24 0 0 1 23 58 Z" fill="${p.c2}" opacity="0.65"/>
+      <circle cx="36" cy="44" r="5" fill="#fff" opacity="0.22"/>
+      ${ringFront}
+      <text x="44" y="100" text-anchor="middle" font-size="13" font-weight="900" fill="#fff">${p.name}</text>
+      <text x="44" y="114" text-anchor="middle" font-size="9.5" font-weight="700" fill="#8fd3ff">PLANET</text>
+    </svg>`;
+  }
+
+  function pipCoords(rank) {
+    const L = 26, C = 44, R = 62, T = 28, M1 = 44, M = 61, M2 = 78, B = 94;
+    switch (rank) {
+      case 2: return [[C, 34], [C, 88, 1]];
+      case 3: return [[C, 30], [C, M], [C, 92, 1]];
+      case 4: return [[L, T], [R, T], [L, B, 1], [R, B, 1]];
+      case 5: return [[L, T], [R, T], [C, M], [L, B, 1], [R, B, 1]];
+      case 6: return [[L, T], [R, T], [L, M], [R, M], [L, B, 1], [R, B, 1]];
+      case 7: return [[L, T], [R, T], [C, 44], [L, M], [R, M], [L, B, 1], [R, B, 1]];
+      case 8: return [[L, T], [R, T], [C, M1], [L, M], [R, M], [C, M2, 1], [L, B, 1], [R, B, 1]];
+      case 9: return [[L, 26], [R, 26], [L, 49], [R, 49], [C, M], [L, 73, 1], [R, 73, 1], [L, 96, 1], [R, 96, 1]];
+      case 10: return [[L, 26], [R, 26], [C, 38], [L, 49], [R, 49], [L, 73, 1], [R, 73, 1], [C, 84, 1], [L, 96, 1], [R, 96, 1]];
+      default: return [];
+    }
+  }
+
+  function playingCardSvg(card) {
+    const suit = SUIT_MAP[card.suit];
+    const lbl = RANK_LABELS[card.rank];
+    const col = suit.color;
+    let center = '';
+
+    if (card.rank === 14) {
+      center = `<text x="44" y="75" text-anchor="middle" font-size="50" fill="${col}">${suit.sym}</text>`;
+    } else if (card.rank >= 11) {
+      const crownColor = card.rank === 13 ? '#f4b41a' : card.rank === 12 ? '#e67e22' : '#2f80ed';
+      center = `
+        <rect x="20" y="25" width="48" height="72" rx="5" fill="${col}" opacity="0.1" stroke="${col}" stroke-width="2"/>
+        <polygon points="28,44 36,30 44,42 52,30 60,44" fill="${crownColor}" stroke="#1e242b" stroke-width="2"/>
+        <rect x="30" y="46" width="28" height="30" rx="6" fill="#fff" stroke="${col}" stroke-width="2"/>
+        <text x="44" y="67" text-anchor="middle" font-size="22" font-weight="900" fill="${col}">${lbl}</text>
+        <text x="44" y="90" text-anchor="middle" font-size="16" fill="${col}">${suit.sym}</text>
+      `;
+    } else {
+      center = pipCoords(card.rank).map(([x, y, flip]) =>
+        `<text x="${x}" y="${y + 7}" text-anchor="middle" font-size="20" fill="${col}"${flip ? ` transform="rotate(180 ${x} ${y})"` : ''}>${suit.sym}</text>`
+      ).join('');
+    }
+
+    return `<svg viewBox="0 0 88 122" aria-hidden="true">
+      <rect width="88" height="122" fill="#f7f2e4"/>
+      <text x="11" y="22" text-anchor="middle" font-size="18" font-weight="900" fill="${col}" font-family="ui-monospace, monospace">${lbl}</text>
+      <text x="11" y="36" text-anchor="middle" font-size="14" fill="${col}">${suit.sym}</text>
+      ${center}
+      <g transform="rotate(180 44 61)">
+        <text x="11" y="22" text-anchor="middle" font-size="18" font-weight="900" fill="${col}" font-family="ui-monospace, monospace">${lbl}</text>
+        <text x="11" y="36" text-anchor="middle" font-size="14" fill="${col}">${suit.sym}</text>
+      </g>
+    </svg>`;
+  }
+
+  /* ============================================================
+     5. BALATRO-STYLE CANVAS SWIRLING WAVE BACKGROUND
+     ============================================================ */
+  const SwirlBG = (() => {
+    const canvas = document.getElementById('swirl-canvas');
+    const c = canvas.getContext('2d');
+    const W = 180;
+    const H = 104;
+    const off = document.createElement('canvas');
+    off.width = W;
+    off.height = H;
+    const oc = off.getContext('2d');
+    const img = oc.createImageData(W, H);
+    const data = img.data;
+
+    const PALETTES = {
+      felt:    { c1: [24, 96, 76],  c2: [14, 52, 44],  c3: [176, 56, 62] },
+      boss:    { c1: [110, 26, 38], c2: [38, 12, 20],  c3: [186, 86, 48] },
+      shop:    { c1: [24, 62, 98],  c2: [12, 28, 46],  c3: [184, 134, 34] },
+      victory: { c1: [28, 108, 76], c2: [16, 48, 36],  c3: [232, 178, 36] },
+      loss:    { c1: [58, 28, 32],  c2: [20, 14, 18],  c3: [130, 34, 42] }
+    };
+    let cur = {
+      c1: [...PALETTES.felt.c1],
+      c2: [...PALETTES.felt.c2],
+      c3: [...PALETTES.felt.c3]
+    };
+    let target = PALETTES.felt;
+    let time = 0;
+    const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      c.imageSmoothingEnabled = true;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function lerpPalette() {
+      for (const k of ['c1', 'c2', 'c3']) {
+        for (let i = 0; i < 3; i++) {
+          cur[k][i] += (target[k][i] - cur[k][i]) * 0.04;
+        }
+      }
+    }
+
+    function renderFrame(t) {
+      lerpPalette();
+      const [r1, g1, b1] = cur.c1;
+      const [r2, g2, b2] = cur.c2;
+      const [r3, g3, b3] = cur.c3;
+
+      let p = 0;
+      for (let y = 0; y < H; y++) {
+        const ny = (y / H - 0.5) * 2.1;
+        for (let x = 0; x < W; x++) {
+          const nx = (x / W - 0.5) * 3.4;
+          const dist = Math.hypot(nx, ny);
+          const ang = Math.atan2(ny, nx) + dist * 0.55 - t * 0.18;
+          let ux = Math.cos(ang) * dist;
+          let uy = Math.sin(ang) * dist;
+
+          // Domain-warped swirl waves
+          for (let i = 1; i <= 3; i++) {
+            const tx = ux + (0.55 / i) * Math.sin(i * 1.4 * uy + t * 0.25 + i);
+            const ty = uy + (0.55 / i) * Math.cos(i * 1.3 * ux - t * 0.2 + i);
+            ux = tx;
+            uy = ty;
+          }
+
+          const wave = 0.5 + 0.5 * Math.sin((ux + uy) * 2.4 + t * 0.35);
+          const accent = Math.max(0, Math.sin((ux - uy) * 2.1 - t * 0.22));
+          const a2 = accent * accent * 0.42;
+
+          let r = r2 + (r1 - r2) * wave;
+          let g = g2 + (g1 - g2) * wave;
+          let b = b2 + (b1 - b2) * wave;
+
+          r = r + (r3 - r) * a2;
+          g = g + (g3 - g) * a2;
+          b = b + (b3 - b) * a2;
+
+          // Soft vignette
+          const vig = 1 - Math.min(0.45, dist * dist * 0.11);
+          data[p++] = r * vig;
+          data[p++] = g * vig;
+          data[p++] = b * vig;
+          data[p++] = 255;
+        }
+      }
+      oc.putImageData(img, 0, 0);
+      c.drawImage(off, 0, 0, canvas.width, canvas.height);
+    }
+
+    let last = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      time += dt;
+      renderFrame(time);
+      if (!reduceMotion) requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+
+    return {
+      setTheme(name) {
+        target = PALETTES[name] || PALETTES.felt;
+        if (reduceMotion) renderFrame(time);
+      }
+    };
+  })();
+
+  /* ============================================================
+     6. PERSISTENCE (localStorage safely wrapped)
+     ============================================================ */
+  const STORAGE_KEY = 'felt_joker_save_v1';
+  function loadSave() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return null;
+      return JSON.parse(raw);
+    } catch {
+      return null;
+    }
+  }
+  function persistSave() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        highScore: state.records.highScore,
+        bestAnte: state.records.bestAnte,
+        wins: state.records.wins,
+        soundOn: state.settings.soundOn,
+        crtOn: state.settings.crtOn
+      }));
+    } catch {
+      // Ignore storage errors in restricted sandboxes
+    }
+  }
+
+  /* ============================================================
+     7. GAME STATE & CORE ENGINE
+     ============================================================ */
+  const saved = loadSave();
+  const state = {
+    phase: 'TITLE', // TITLE | BLIND_SELECT | PLAYING | SCORING | BLIND_CLEAR | SHOP | VICTORY | GAME_OVER
+    ante: 1,
+    blindIndex: 0, // 0=Small, 1=Big, 2=Boss
+    round: 1,
+    endless: false,
+    bossMod: null,
+    lastBossId: null,
+    targetScore: 300,
+    roundScore: 0,
+    handsLeft: 4,
+    discardsLeft: 3,
+    money: 4,
+    fullDeck: [],
+    drawPile: [],
+    discardPile: [],
+    hand: [],
+    selectedIds: new Set(),
+    jokers: [],
+    handLevels: {},
+    handPlayedCounts: {},
+    sortMode: 'rank',
+    shopJokers: [],
+    shopPlanets: [],
+    rerollCost: 5,
+    pendingCashout: null,
+    scoringCards: [],
+    scoringActiveIds: new Set(),
+    sellOpenId: null,
+    runStats: {
+      bestHand: 0,
+      handsPlayed: 0
+    },
+    records: {
+      highScore: saved?.highScore || 0,
+      bestAnte: saved?.bestAnte || 1,
+      wins: saved?.wins || 0
+    },
+    settings: {
+      soundOn: saved?.soundOn !== false,
+      crtOn: saved?.crtOn !== false
+    }
+  };
+
+  function initHandLevels() {
+    state.handLevels = {};
+    state.handPlayedCounts = {};
+    for (const h of HAND_DEFS) {
+      state.handLevels[h.id] = 1;
+      state.handPlayedCounts[h.id] = 0;
+    }
+  }
+  initHandLevels();
+
+  function getHandStats(handId) {
+    const def = HAND_MAP[handId];
+    const lvl = state.handLevels[handId] || 1;
+    return {
+      level: lvl,
+      chips: def.baseChips + (lvl - 1) * def.lvlChips,
+      mult: def.baseMult + (lvl - 1) * def.lvlMult
+    };
+  }
+
+  function buildDeck() {
+    const deck = [];
+    let id = 1;
+    for (const s of SUITS) {
+      for (let r = 2; r <= 14; r++) {
+        deck.push({
+          id: 'c_' + (id++),
+          rank: r,
+          suit: s.id,
+          chips: baseCardChips(r),
+          debuffed: false
+        });
+      }
+    }
+    return deck;
+  }
+
+  function shuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function pickBossMod() {
+    const pool = BOSS_MODS.filter(b => b.id !== state.lastBossId);
+    const chosen = pool[Math.floor(Math.random() * pool.length)];
+    state.lastBossId = chosen.id;
+    return chosen;
+  }
+
+  function getBlindInfo(index) {
+    const base = getAnteBase(state.ante);
+    if (index === 0) {
+      return {
+        index: 0, kind: 'small', name: 'Small Blind',
+        target: base, reward: 3, skipBonus: 8,
+        desc: 'ด่านเริ่มต้นของ Ante ไม่มีเงื่อนไขพิเศษ'
+      };
+    }
+    if (index === 1) {
+      return {
+        index: 1, kind: 'big', name: 'Big Blind',
+        target: Math.round((base * 1.5) / 10) * 10, reward: 4, skipBonus: 12,
+        desc: 'คะแนนเป้าหมายสูงขึ้น 1.5 เท่า'
+      };
+    }
+    const boss = state.bossMod || pickBossMod();
+    let mult = 2;
+    if (boss.id === 'wall') mult = 4;
+    if (boss.id === 'needle') mult = 1;
+    return {
+      index: 2, kind: 'boss', name: boss.name,
+      target: Math.round((base * mult) / 10) * 10, reward: 5, skipBonus: 0,
+      desc: boss.desc, boss
+    };
+  }
+
+  function applyDebuffs() {
+    const bossSuit = (state.blindIndex === 2 && state.bossMod && state.bossMod.suit) ? state.bossMod.suit : null;
+    for (const c of state.fullDeck) {
+      c.debuffed = bossSuit ? (c.suit === bossSuit) : false;
+    }
+  }
+
+  /* Poker Hand Evaluator */
+  function evaluatePokerHand(cards) {
+    if (!cards.length) {
+      return {
+        id: 'High Card', display: 'เลือกไพ่',
+        scoringCards: [], containsPair: false, containsFlush: false
+      };
+    }
+
+    const sorted = cards.slice().sort((a, b) => b.rank - a.rank);
+    const rankCounts = new Map();
+    for (const c of sorted) {
+      rankCounts.set(c.rank, (rankCounts.get(c.rank) || 0) + 1);
+    }
+    const groups = [...rankCounts.entries()].sort((a, b) => (b[1] - a[1]) || (b[0] - a[0]));
+
+    const isFlush = cards.length === 5 && cards.every(c => c.suit === cards[0].suit);
+    let isStraight = false;
+    if (cards.length === 5 && groups.length === 5) {
+      const ranks = sorted.map(c => c.rank);
+      if (ranks[0] - ranks[4] === 4) isStraight = true;
+      // Ace-low straight (A-2-3-4-5)
+      if (ranks[0] === 14 && ranks[1] === 5 && ranks[2] === 4 && ranks[3] === 3 && ranks[4] === 2) {
+        isStraight = true;
+      }
+    }
+
+    const isRoyal = isFlush && isStraight && sorted[0].rank === 14 && sorted[4].rank === 10;
+    const containsPair = groups.some(([, cnt]) => cnt >= 2);
+    const containsFlush = isFlush;
+
+    let id = 'High Card';
+    let display = 'High Card';
+    let scoringCards = [];
+
+    if (isStraight && isFlush) {
+      id = 'Straight Flush';
+      display = isRoyal ? 'Royal Flush' : 'Straight Flush';
+      scoringCards = cards.slice();
+    } else if (groups[0][1] === 4) {
+      id = 'Four of a Kind';
+      display = id;
+      scoringCards = cards.filter(c => c.rank === groups[0][0]);
+    } else if (groups[0][1] === 3 && groups[1] && groups[1][1] === 2) {
+      id = 'Full House';
+      display = id;
+      scoringCards = cards.slice();
+    } else if (isFlush) {
+      id = 'Flush';
+      display = id;
+      scoringCards = cards.slice();
+    } else if (isStraight) {
+      id = 'Straight';
+      display = id;
+      scoringCards = cards.slice();
+    } else if (groups[0][1] === 3) {
+      id = 'Three of a Kind';
+      display = id;
+      scoringCards = cards.filter(c => c.rank === groups[0][0]);
+    } else if (groups[0][1] === 2 && groups[1] && groups[1][1] === 2) {
+      id = 'Two Pair';
+      display = id;
+      const r1 = groups[0][0], r2 = groups[1][0];
+      scoringCards = cards.filter(c => c.rank === r1 || c.rank === r2);
+    } else if (groups[0][1] === 2) {
+      id = 'Pair';
+      display = id;
+      scoringCards = cards.filter(c => c.rank === groups[0][0]);
+    } else {
+      id = 'High Card';
+      display = id;
+      scoringCards = [sorted[0]];
+    }
+
+    return { id, display, scoringCards, containsPair, containsFlush };
+  }
+
+  function sortHand() {
+    if (state.sortMode === 'rank') {
+      state.hand.sort((a, b) => (b.rank - a.rank) || (SUIT_MAP[b.suit].order - SUIT_MAP[a.suit].order));
+    } else {
+      state.hand.sort((a, b) => (SUIT_MAP[b.suit].order - SUIT_MAP[a.suit].order) || (b.rank - a.rank));
+    }
+  }
+
+  function drawToFull() {
+    const need = 8 - state.hand.length;
+    for (let i = 0; i < need; i++) {
+      if (state.drawPile.length === 0) {
+        if (state.discardPile.length === 0) break;
+        state.drawPile = shuffle(state.discardPile);
+        state.discardPile = [];
+      }
+      state.hand.push(state.drawPile.pop());
+    }
+    sortHand();
+  }
+
+  /* Run Control */
+  function startNewRun() {
+    AudioFX.unlock();
+    state.ante = 1;
+    state.blindIndex = 0;
+    state.round = 1;
+    state.endless = false;
+    state.lastBossId = null;
+    state.bossMod = pickBossMod();
+    state.money = 4;
+    state.jokers = [];
+    state.fullDeck = buildDeck();
+    state.runStats = { bestHand: 0, handsPlayed: 0 };
+    state.sellOpenId = null;
+    initHandLevels();
+    state.phase = 'BLIND_SELECT';
+    SwirlBG.setTheme('felt');
+    renderAll();
+  }
+
+  function enterBlind(index) {
+    state.blindIndex = index;
+    const info = getBlindInfo(index);
+    state.targetScore = info.target;
+    state.roundScore = 0;
+    state.handsLeft = (index === 2 && state.bossMod?.id === 'needle') ? 1 : 4;
+    state.discardsLeft = 3;
+    state.selectedIds.clear();
+    state.scoringCards = [];
+    state.scoringActiveIds.clear();
+    state.sellOpenId = null;
+
+    applyDebuffs();
+    state.drawPile = shuffle(state.fullDeck);
+    state.discardPile = [];
+    state.hand = [];
+    drawToFull();
+    AudioFX.deal(2);
+
+    state.phase = 'PLAYING';
+    SwirlBG.setTheme(index === 2 ? 'boss' : 'felt');
+    renderAll();
+  }
+
+  function skipBlind(index) {
+    const info = getBlindInfo(index);
+    if (!info.skipBonus) return;
+    state.money += info.skipBonus;
+    AudioFX.coin();
+    showToast(`ข้าม ${info.name} รับโบนัส +$${info.skipBonus}`);
+    state.blindIndex = index + 1;
+    renderAll();
+  }
+
+  function openShop() {
+    state.rerollCost = 5;
+    state.sellOpenId = null;
+    rollShopItems();
+    state.phase = 'SHOP';
+    SwirlBG.setTheme('shop');
+    renderAll();
+  }
+
+  function rollShopItems() {
+    const ownedIds = new Set(state.jokers.map(j => j.id));
+    let pool = JOKERS.filter(j => !ownedIds.has(j.id));
+    if (pool.length < 2) pool = JOKERS.slice();
+    state.shopJokers = shuffle(pool).slice(0, 2).map(j => ({ ...j, sold: false }));
+    state.shopPlanets = shuffle(PLANETS).slice(0, 2).map(p => ({ ...p, sold: false }));
+  }
+
+  function advanceFromShop() {
+    if (state.blindIndex >= 2) {
+      state.ante += 1;
+      state.blindIndex = 0;
+      state.bossMod = pickBossMod();
+      if (state.ante > state.records.bestAnte) {
+        state.records.bestAnte = state.ante;
+        persistSave();
+      }
+    } else {
+      state.blindIndex += 1;
+    }
+    state.round += 1;
+    state.phase = 'BLIND_SELECT';
+    SwirlBG.setTheme('felt');
+    renderAll();
+  }
+
+  /* ============================================================
+     8. SCORING ANIMATION PIPELINE (LEFT → RIGHT + WEB AUDIO)
+     ============================================================ */
+  const sleep = (ms) => new Promise(res => setTimeout(res, ms));
+
+  function spawnFloat(el, text, cls = 'chips') {
+    if (!el) return;
+    const pop = document.createElement('div');
+    pop.className = 'float-pop ' + cls;
+    pop.textContent = text;
+    el.appendChild(pop);
+    setTimeout(() => pop.remove(), 680);
+  }
+
+  function bumpEl(el) {
+    if (!el) return;
+    el.classList.remove('pop');
+    void el.offsetWidth;
+    el.classList.add('pop');
+    setTimeout(() => el.classList.remove('pop'), 150);
+  }
+
+  async function playSelectedHand() {
+    if (state.phase !== 'PLAYING' || state.selectedIds.size === 0) return;
+    AudioFX.unlock();
+    state.sellOpenId = null;
+
+    // Preserve left-to-right order from hand
+    const played = state.hand.filter(c => state.selectedIds.has(c.id));
+    state.hand = state.hand.filter(c => !state.selectedIds.has(c.id));
+    state.selectedIds.clear();
+    state.handsLeft -= 1;
+    state.runStats.handsPlayed += 1;
+
+    const evalRes = evaluatePokerHand(played);
+    state.handPlayedCounts[evalRes.id] = (state.handPlayedCounts[evalRes.id] || 0) + 1;
+    state.scoringCards = played;
+    state.scoringActiveIds = new Set(evalRes.scoringCards.map(c => c.id));
+    state.phase = 'SCORING';
+    renderAll();
+
+    const chipsEl = document.getElementById('hud-chips');
+    const multEl = document.getElementById('hud-mult');
+    const totalEl = document.getElementById('hud-formula-total');
+    const nameEl = document.getElementById('hud-hand-name');
+    const lvlEl = document.getElementById('hud-hand-lvl');
+
+    const psychicFail = state.blindIndex === 2 && state.bossMod?.id === 'psychic' && played.length < 5;
+
+    let chips = 0;
+    let mult = 0;
+
+    if (psychicFail) {
+      nameEl.textContent = 'The Psychic!';
+      lvlEl.textContent = '';
+      chipsEl.textContent = '0';
+      multEl.textContent = '0';
+      totalEl.textContent = 'ต้องเลือกเล่นครบ 5 ใบ!';
+      totalEl.className = 'formula-total live';
+      AudioFX.debuff();
+      spawnFloat(document.getElementById('play-zone'), 'ต้องเล่นครบ 5 ใบ!', 'warn');
+      await sleep(750);
+    } else {
+      const base = getHandStats(evalRes.id);
+      chips = base.chips;
+      mult = base.mult;
+      nameEl.textContent = evalRes.display;
+      lvlEl.textContent = 'Lv.' + base.level;
+      chipsEl.textContent = String(chips);
+      multEl.textContent = String(mult);
+      totalEl.textContent = '= ' + (chips * mult).toLocaleString();
+      totalEl.className = 'formula-total live';
+      bumpEl(chipsEl);
+      bumpEl(multEl);
+      AudioFX.chipTick(0);
+      await sleep(340);
+
+      let pitchStep = 1;
+
+      // Score cards left-to-right
+      for (const card of played) {
+        if (!state.scoringActiveIds.has(card.id)) continue;
+        const cardEl = document.querySelector(`[data-scoring-id="${card.id}"]`);
+
+        if (card.debuffed) {
+          if (cardEl) {
+            cardEl.classList.add('bouncing');
+            spawnFloat(cardEl, 'Debuffed', 'warn');
+          }
+          AudioFX.debuff();
+          await sleep(280);
+          if (cardEl) cardEl.classList.remove('bouncing');
+          continue;
+        }
+
+        // Card base chips
+        chips += card.chips;
+        chipsEl.textContent = String(chips);
+        totalEl.textContent = '= ' + (chips * mult).toLocaleString();
+        bumpEl(chipsEl);
+        if (cardEl) {
+          cardEl.classList.add('bouncing');
+          spawnFloat(cardEl, '+' + card.chips, 'chips');
+        }
+        AudioFX.chipTick(pitchStep++);
+        await sleep(290);
+        if (cardEl) cardEl.classList.remove('bouncing');
+
+        // Per-card Jokers (left-to-right)
+        for (let ji = 0; ji < state.jokers.length; ji++) {
+          const j = state.jokers[ji];
+          if (j.trigger !== 'card') continue;
+          const res = j.evalCard(card);
+          if (!res) continue;
+
+          const jEl = document.querySelector(`[data-joker-idx="${ji}"]`);
+          if (jEl) {
+            jEl.classList.add('triggering');
+            spawnFloat(jEl, res.text, res.chips ? 'chips' : 'mult');
+          }
+          if (res.chips) {
+            chips += res.chips;
+            chipsEl.textContent = String(chips);
+            bumpEl(chipsEl);
+            AudioFX.chipTick(pitchStep++);
+          }
+          if (res.mult) {
+            mult += res.mult;
+            multEl.textContent = String(mult);
+            bumpEl(multEl);
+            AudioFX.multTick(pitchStep++);
+          }
+          totalEl.textContent = '= ' + (chips * mult).toLocaleString();
+          await sleep(270);
+          if (jEl) jEl.classList.remove('triggering');
+        }
+      }
+
+      // End-of-hand Jokers (left-to-right)
+      const handCtx = {
+        containsPair: evalRes.containsPair,
+        containsFlush: evalRes.containsFlush,
+        playedCount: played.length,
+        discardsLeft: state.discardsLeft
+      };
+
+      for (let ji = 0; ji < state.jokers.length; ji++) {
+        const j = state.jokers[ji];
+        if (j.trigger !== 'hand') continue;
+        const res = j.evalHand(handCtx);
+        if (!res) continue;
+
+        const jEl = document.querySelector(`[data-joker-idx="${ji}"]`);
+        if (jEl) {
+          jEl.classList.add('triggering');
+          spawnFloat(jEl, res.text, res.chips ? 'chips' : 'mult');
+        }
+        if (res.chips) {
+          chips += res.chips;
+          chipsEl.textContent = String(chips);
+          bumpEl(chipsEl);
+          AudioFX.chipTick(pitchStep++);
+        }
+        if (res.mult) {
+          mult += res.mult;
+          multEl.textContent = String(mult);
+          bumpEl(multEl);
+          AudioFX.multTick(pitchStep++);
+        }
+        totalEl.textContent = '= ' + (chips * mult).toLocaleString();
+        await sleep(310);
+        if (jEl) jEl.classList.remove('triggering');
+      }
+    }
+
+    const handTotal = chips * mult;
+    state.roundScore += handTotal;
+    if (handTotal > state.runStats.bestHand) state.runStats.bestHand = handTotal;
+    if (state.roundScore > state.records.highScore) {
+      state.records.highScore = state.roundScore;
+      persistSave();
+    }
+
+    // Celebrate score tally
+    if (handTotal > 0) {
+      const pz = document.getElementById('play-zone');
+      if (pz) {
+        const ban = document.createElement('div');
+        ban.className = 'big-score-banner';
+        ban.textContent = '+' + handTotal.toLocaleString();
+        pz.appendChild(ban);
+        setTimeout(() => ban.remove(), 920);
+      }
+      AudioFX.scorePop(handTotal);
+      const appEl = document.getElementById('app');
+      if (handTotal >= 4000) {
+        appEl.classList.add('shake-lg');
+        setTimeout(() => appEl.classList.remove('shake-lg'), 380);
+      } else if (handTotal >= 800) {
+        appEl.classList.add('shake-sm');
+        setTimeout(() => appEl.classList.remove('shake-sm'), 240);
+      }
+    }
+
+    updateHudOnly();
+    const scoreValEl = document.getElementById('hud-score');
+    scoreValEl.classList.add('bump');
+    setTimeout(() => scoreValEl.classList.remove('bump'), 250);
+
+    await sleep(620);
+
+    // Move played cards to discard pile & clear zone
+    state.discardPile.push(...played);
+    state.scoringCards = [];
+    state.scoringActiveIds.clear();
+
+    if (state.roundScore >= state.targetScore) {
+      if (state.ante === 8 && state.blindIndex === 2 && !state.endless) {
+        state.records.wins += 1;
+        state.records.bestAnte = Math.max(state.records.bestAnte, 8);
+        persistSave();
+        state.phase = 'VICTORY';
+        SwirlBG.setTheme('victory');
+        AudioFX.victory();
+      } else {
+        const info = getBlindInfo(state.blindIndex);
+        const interest = Math.min(5, Math.floor(state.money / 5));
+        const totalEarn = info.reward + state.handsLeft + interest;
+        state.money += totalEarn;
+        state.pendingCashout = {
+          blindName: info.name,
+          base: info.reward,
+          handsBonus: state.handsLeft,
+          interest,
+          total: totalEarn
+        };
+        state.phase = 'BLIND_CLEAR';
+        AudioFX.blindClear();
+      }
+      renderAll();
+      return;
+    }
+
+    if (state.handsLeft <= 0) {
+      state.records.bestAnte = Math.max(state.records.bestAnte, state.ante);
+      persistSave();
+      state.phase = 'GAME_OVER';
+      SwirlBG.setTheme('loss');
+      AudioFX.gameOver();
+      renderAll();
+      return;
+    }
+
+    drawToFull();
+    AudioFX.deal(1);
+    state.phase = 'PLAYING';
+    renderAll();
+  }
+
+  async function discardSelected() {
+    if (state.phase !== 'PLAYING' || state.discardsLeft <= 0 || state.selectedIds.size === 0) return;
+    AudioFX.unlock();
+    state.sellOpenId = null;
+    AudioFX.discard();
+
+    const ids = new Set(state.selectedIds);
+    for (const id of ids) {
+      const el = document.querySelector(`[data-hand-id="${id}"]`);
+      if (el) el.classList.add('discarding');
+    }
+    state.discardsLeft -= 1;
+    state.selectedIds.clear();
+    await sleep(230);
+
+    const dropped = state.hand.filter(c => ids.has(c.id));
+    state.hand = state.hand.filter(c => !ids.has(c.id));
+    state.discardPile.push(...dropped);
+    drawToFull();
+    AudioFX.deal(1);
+    renderAll();
+  }
+
+  /* ============================================================
+     9. 3D TILT + TOOLTIP HELPERS
+     ============================================================ */
+  const tooltipEl = document.getElementById('tooltip');
+
+  function showTooltip(e, data) {
+    document.getElementById('tt-name').textContent = data.name;
+    document.getElementById('tt-meta').textContent = data.meta || '';
+    document.getElementById('tt-desc').textContent = data.desc;
+    const foot = document.getElementById('tt-foot');
+    foot.textContent = data.foot || '';
+    foot.style.display = data.foot ? 'block' : 'none';
+    tooltipEl.style.display = 'block';
+    moveTooltip(e);
+  }
+
+  function moveTooltip(e) {
+    const pad = 14;
+    const rect = tooltipEl.getBoundingClientRect();
+    let x = e.clientX + pad;
+    let y = e.clientY + pad;
+    if (x + rect.width > window.innerWidth - 8) x = e.clientX - rect.width - pad;
+    if (y + rect.height > window.innerHeight - 8) y = e.clientY - rect.height - pad;
+    tooltipEl.style.left = Math.max(8, x) + 'px';
+    tooltipEl.style.top = Math.max(8, y) + 'px';
+  }
+
+  function hideTooltip() {
+    tooltipEl.style.display = 'none';
+  }
+
+  function attach3DTilt(cardEl, maxDeg = 16) {
+    const inner = cardEl.querySelector('.tilt-inner');
+    const sheen = cardEl.querySelector('.tilt-sheen');
+    if (!inner) return;
+    cardEl.addEventListener('pointermove', (e) => {
+      const r = cardEl.getBoundingClientRect();
+      const px = (e.clientX - r.left) / r.width;
+      const py = (e.clientY - r.top) / r.height;
+      const rx = (0.5 - py) * maxDeg;
+      const ry = (px - 0.5) * maxDeg;
+      inner.style.transform = `rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) scale(1.04)`;
+      if (sheen) {
+        sheen.style.backgroundPosition = `${px * 100}% ${py * 100}%`;
+        sheen.style.background = `radial-gradient(circle at ${px * 100}% ${py * 100}%, rgba(255,255,255,0.42), rgba(110,220,255,0.18) 28%, rgba(255,140,210,0.12) 44%, rgba(255,255,255,0) 68%)`;
+      }
+    });
+    cardEl.addEventListener('pointerleave', () => {
+      inner.style.transform = '';
+    });
+  }
+
+  function showToast(msg) {
+    const old = document.querySelector('.toast');
+    if (old) old.remove();
+    const t = document.createElement('div');
+    t.className = 'toast';
+    t.textContent = msg;
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 2100);
+  }
+
+  /* ============================================================
+     10. RENDERING FUNCTIONS
+     ============================================================ */
+  function updateHudOnly() {
+    const bBox = document.getElementById('hud-blind-box');
+    bBox.classList.remove('is-boss', 'is-shop');
+    if (state.phase === 'SHOP') {
+      bBox.classList.add('is-shop');
+      document.getElementById('hud-blind-name').textContent = 'Shop';
+      document.getElementById('hud-blind-sub').textContent = 'ซื้อ Joker / Planet หรือ Reroll เพื่อเตรียมรับมือด่านถัดไป';
+      document.getElementById('hud-target').textContent = 'Ante ' + state.ante;
+    } else {
+      const info = getBlindInfo(Math.min(2, state.blindIndex));
+      if (info.kind === 'boss') bBox.classList.add('is-boss');
+      document.getElementById('hud-blind-name').textContent = info.name;
+      document.getElementById('hud-blind-sub').textContent = info.desc;
+      document.getElementById('hud-target').textContent = info.target.toLocaleString();
+    }
+
+    document.getElementById('hud-score').textContent = state.roundScore.toLocaleString();
+    const pct = state.targetScore > 0 ? Math.min(100, (state.roundScore / state.targetScore) * 100) : 0;
+    document.getElementById('hud-progress').style.width = pct + '%';
+
+    document.getElementById('hud-hands').textContent = state.handsLeft;
+    document.getElementById('hud-discards').textContent = state.discardsLeft;
+    document.getElementById('hud-money').textContent = '$' + state.money;
+    document.getElementById('hud-ante').textContent = state.endless ? `${state.ante} (∞)` : `${state.ante}/8`;
+    document.getElementById('hud-round').textContent = state.round;
+
+    const soundLbl = 'Sound: ' + (state.settings.soundOn ? 'ON' : 'OFF');
+    const crtLbl = 'CRT: ' + (state.settings.crtOn ? 'ON' : 'OFF');
+    document.getElementById('btn-toggle-sound').textContent = soundLbl;
+    document.getElementById('btn-title-sound').textContent = soundLbl;
+    document.getElementById('btn-toggle-crt').textContent = crtLbl;
+    document.getElementById('btn-title-crt').textContent = crtLbl;
+    document.getElementById('btn-toggle-crt').classList.toggle('active', state.settings.crtOn);
+    document.getElementById('btn-toggle-sound').classList.toggle('active', state.settings.soundOn);
+    document.body.classList.toggle('crt-on', state.settings.crtOn);
+
+    if (state.phase !== 'SCORING') {
+      const sel = state.hand.filter(c => state.selectedIds.has(c.id));
+      const hName = document.getElementById('hud-hand-name');
+      const hLvl = document.getElementById('hud-hand-lvl');
+      const hChips = document.getElementById('hud-chips');
+      const hMult = document.getElementById('hud-mult');
+      const hTot = document.getElementById('hud-formula-total');
+
+      if (sel.length > 0 && state.phase === 'PLAYING') {
+        const res = evaluatePokerHand(sel);
+        const st = getHandStats(res.id);
+        hName.textContent = res.display;
+        hLvl.textContent = 'Lv.' + st.level;
+        hChips.textContent = st.chips;
+        hMult.textContent = st.mult;
+        hTot.textContent = 'ฐานหน้าไพ่';
+        hTot.className = 'formula-total';
+      } else {
+        hName.textContent = state.phase === 'PLAYING' ? 'เลือกไพ่ (1–5 ใบ)' : '—';
+        hLvl.textContent = '';
+        hChips.textContent = '0';
+        hMult.textContent = '0';
+        hTot.textContent = '';
+        hTot.className = 'formula-total';
+      }
+    }
+  }
+
+  function renderJokerRail() {
+    const rail = document.getElementById('joker-rail');
+    rail.innerHTML = '';
+    document.getElementById('joker-count').textContent = `Jokers ${state.jokers.length}/5`;
+
+    for (let i = 0; i < 5; i++) {
+      const j = state.jokers[i];
+      if (!j) {
+        const empty = document.createElement('div');
+        empty.className = 'joker-slot-empty';
+        empty.textContent = 'Joker';
+        rail.appendChild(empty);
+        continue;
+      }
+
+      const sellVal = Math.max(1, Math.floor(j.cost / 2));
+      const wrap = document.createElement('div');
+      wrap.className = 'tilt-card joker-card' + (j.rarity === 'Uncommon' ? ' uncommon' : '');
+      wrap.dataset.jokerIdx = String(i);
+      wrap.innerHTML = `<div class="tilt-inner">${jokerSvg(j.id)}<div class="tilt-sheen"></div></div>`;
+
+      attach3DTilt(wrap, 18);
+
+      wrap.addEventListener('pointerenter', (e) => {
+        showTooltip(e, {
+          name: j.name,
+          meta: `${j.rarity} Joker · ราคาขาย $${sellVal}`,
+          desc: j.desc,
+          foot: 'คลิกเพื่อเปิด/ปิดปุ่มขายการ์ด'
+        });
+      });
+      wrap.addEventListener('pointermove', moveTooltip);
+      wrap.addEventListener('pointerleave', hideTooltip);
+
+      wrap.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (state.phase === 'SCORING') return;
+        state.sellOpenId = state.sellOpenId === i ? null : i;
+        renderJokerRail();
+      });
+
+      if (state.sellOpenId === i && state.phase !== 'SCORING') {
+        const sb = document.createElement('button');
+        sb.className = 'joker-sell-btn';
+        sb.textContent = `Sell +$${sellVal}`;
+        sb.addEventListener('click', (e) => {
+          e.stopPropagation();
+          state.jokers.splice(i, 1);
+          state.money += sellVal;
+          state.sellOpenId = null;
+          AudioFX.coin();
+          hideTooltip();
+          showToast(`ขาย ${j.name} ได้ +$${sellVal}`);
+          renderAll();
+        });
+        wrap.appendChild(sb);
+      }
+
+      rail.appendChild(wrap);
+    }
+  }
+
+  function renderCenterStage() {
+    const stage = document.getElementById('center-stage');
+    stage.innerHTML = '';
+
+    if (state.phase === 'PLAYING' || state.phase === 'SCORING') {
+      const pz = document.createElement('div');
+      pz.className = 'play-zone';
+      pz.id = 'play-zone';
+
+      if (state.scoringCards.length === 0) {
+        const hint = document.createElement('div');
+        hint.className = 'play-zone-hint';
+        const bossNote = (state.blindIndex === 2 && state.bossMod?.id === 'psychic')
+          ? ' — เงื่อนไข Boss: ต้องเล่นครบ 5 ใบ'
+          : '';
+        hint.textContent = 'เลือกไพ่ในมือด้านล่างแล้วกด Play Hand หรือ Discard' + bossNote;
+        pz.appendChild(hint);
+      } else {
+        for (const card of state.scoringCards) {
+          const el = createCardEl(card, true);
+          el.dataset.scoringId = card.id;
+          if (!state.scoringActiveIds.has(card.id)) el.classList.add('inactive-card');
+          pz.appendChild(el);
+        }
+      }
+      stage.appendChild(pz);
+      return;
+    }
+
+    if (state.phase === 'BLIND_SELECT') {
+      const grid = document.createElement('div');
+      grid.className = 'blind-grid';
+      for (let i = 0; i < 3; i++) {
+        const info = getBlindInfo(i);
+        const card = document.createElement('div');
+        const isCurrent = i === state.blindIndex;
+        const isDone = i < state.blindIndex;
+        card.className = `blind-card ${info.kind}` + (isCurrent ? ' active' : '') + (isDone ? ' done' : !isCurrent ? ' locked' : '');
+
+        card.innerHTML = `
+          <div class="blind-coin ${info.kind}">${info.kind === 'small' ? 'SMALL' : info.kind === 'big' ? 'BIG' : 'BOSS'}</div>
+          <div class="blind-card-name">${info.name}</div>
+          <div class="blind-card-goal">${info.target.toLocaleString()}</div>
+          <div class="blind-card-desc">${info.desc}</div>
+          <div class="blind-reward-txt">รางวัล: $${info.reward}${i < 2 ? ` · ข้ามได้ +$${info.skipBonus}` : ''}</div>
+          <div class="blind-card-actions"></div>
+        `;
+        const actions = card.querySelector('.blind-card-actions');
+        if (isCurrent) {
+          const playBtn = document.createElement('button');
+          playBtn.className = 'game-btn ' + (info.kind === 'boss' ? 'discard' : 'orange');
+          playBtn.textContent = 'Select Blind';
+          playBtn.onclick = () => enterBlind(i);
+          actions.appendChild(playBtn);
+
+          if (i < 2) {
+            const skipBtn = document.createElement('button');
+            skipBtn.className = 'hud-btn';
+            skipBtn.textContent = `Skip Blind (+$${info.skipBonus})`;
+            skipBtn.onclick = () => skipBlind(i);
+            actions.appendChild(skipBtn);
+          }
+        } else if (isDone) {
+          const lbl = document.createElement('div');
+          lbl.style.cssText = 'font-size:12px;color:#6ce5b1;font-weight:900;padding:8px 0;';
+          lbl.textContent = 'ผ่านแล้ว';
+          actions.appendChild(lbl);
+        } else {
+          const lbl = document.createElement('div');
+          lbl.style.cssText = 'font-size:12px;color:#7e90a1;font-weight:700;padding:8px 0;';
+          lbl.textContent = 'รอด่านก่อนหน้า';
+          actions.appendChild(lbl);
+        }
+        grid.appendChild(card);
+      }
+      stage.appendChild(grid);
+      return;
+    }
+
+    if (state.phase === 'BLIND_CLEAR' && state.pendingCashout) {
+      const c = state.pendingCashout;
+      const box = document.createElement('div');
+      box.className = 'cashout-box';
+      box.innerHTML = `
+        <div class="cashout-title">${c.blindName} Cleared!</div>
+        <div class="cashout-rows">
+          <div class="cashout-row"><span>รางวัลพื้นฐาน</span><strong>+$${c.base}</strong></div>
+          <div class="cashout-row"><span>โบนัส Hands ที่เหลือ (${c.handsBonus} มือ)</span><strong>+$${c.handsBonus}</strong></div>
+          <div class="cashout-row"><span>ดอกเบี้ยเงินสะสม ($1 ต่อ $5, สูงสุด $5)</span><strong>+$${c.interest}</strong></div>
+        </div>
+        <div class="cashout-total">+$${c.total}</div>
+      `;
+      const btn = document.createElement('button');
+      btn.className = 'game-btn gold';
+      btn.textContent = 'Enter Shop';
+      btn.onclick = () => openShop();
+      box.appendChild(btn);
+      stage.appendChild(box);
+      return;
+    }
+
+    if (state.phase === 'SHOP') {
+      const panel = document.createElement('div');
+      panel.className = 'shop-panel';
+      panel.innerHTML = `
+        <div class="shop-head">
+          <div>
+            <div class="shop-title">SHOP</div>
+            <div class="shop-sub">ซื้อ Joker เพิ่มคอมโบ หรือ Planet เพื่อเพิ่มเลเวลหน้าไพ่ถาวร</div>
+          </div>
+          <button class="game-btn orange sm" id="btn-reroll" ${state.money < state.rerollCost ? 'disabled' : ''}>
+            Reroll ($${state.rerollCost})
+          </button>
+        </div>
+        <div class="shop-rows">
+          <div class="shop-shelf">
+            <div class="shelf-label">Joker Cards (สูงสุด 5 ใบ)</div>
+            <div class="shop-items-grid" id="shop-jokers"></div>
+          </div>
+          <div class="shop-shelf">
+            <div class="shelf-label">Planet Cards (อัปเกรดเลเวลหน้าไพ่)</div>
+            <div class="shop-items-grid" id="shop-planets"></div>
+          </div>
+        </div>
+        <div class="shop-foot">
+          <div class="shop-sub">เงินคงเหลือ: <strong style="color:var(--gold);font-family:var(--font-num);">$${state.money}</strong> · ขาย Joker ด้านบนได้ตลอดเวลา</div>
+          <button class="game-btn green" id="btn-next-blind">Next Blind →</button>
+        </div>
+      `;
+      stage.appendChild(panel);
+
+      panel.querySelector('#btn-reroll').onclick = () => {
+        if (state.money < state.rerollCost) {
+          AudioFX.error();
+          return;
+        }
+        state.money -= state.rerollCost;
+        state.rerollCost += 1;
+        rollShopItems();
+        AudioFX.reroll();
+        renderAll();
+      };
+      panel.querySelector('#btn-next-blind').onclick = () => advanceFromShop();
+
+      // Render Joker offers
+      const jGrid = panel.querySelector('#shop-jokers');
+      state.shopJokers.forEach((j, idx) => {
+        const slot = document.createElement('div');
+        slot.className = 'shop-item-slot';
+        if (j.sold) {
+          slot.innerHTML = `<div class="shop-sold">ขายแล้ว</div>`;
+        } else {
+          const card = document.createElement('div');
+          card.className = 'tilt-card joker-card shop-size' + (j.rarity === 'Uncommon' ? ' uncommon' : '');
+          card.innerHTML = `<div class="tilt-inner">${jokerSvg(j.id)}<div class="tilt-sheen"></div></div>`;
+          attach3DTilt(card, 18);
+          card.addEventListener('pointerenter', (e) => showTooltip(e, {
+            name: j.name,
+            meta: `${j.rarity} Joker · $${j.cost}`,
+            desc: j.desc
+          }));
+          card.addEventListener('pointermove', moveTooltip);
+          card.addEventListener('pointerleave', hideTooltip);
+
+          const buyBtn = document.createElement('button');
+          buyBtn.className = 'game-btn gold sm';
+          const canBuy = state.money >= j.cost && state.jokers.length < 5;
+          buyBtn.disabled = !canBuy;
+          buyBtn.textContent = state.jokers.length >= 5 ? 'Slots เต็ม' : `Buy $${j.cost}`;
+          buyBtn.onclick = () => {
+            if (state.money < j.cost || state.jokers.length >= 5) {
+              AudioFX.error();
+              return;
+            }
+            state.money -= j.cost;
+            state.jokers.push(JOKER_MAP[j.id]);
+            state.shopJokers[idx].sold = true;
+            AudioFX.coin();
+            hideTooltip();
+            showToast(`ซื้อ ${j.name} แล้ว!`);
+            renderAll();
+          };
+
+          slot.innerHTML = '';
+          slot.appendChild(card);
+          const nm = document.createElement('div');
+          nm.className = 'shop-item-name';
+          nm.textContent = j.name;
+          const sub = document.createElement('div');
+          sub.className = 'shop-item-sub';
+          sub.textContent = j.rarity;
+          slot.appendChild(nm);
+          slot.appendChild(sub);
+          slot.appendChild(buyBtn);
+        }
+        jGrid.appendChild(slot);
+      });
+
+      // Render Planet offers
+      const pGrid = panel.querySelector('#shop-planets');
+      state.shopPlanets.forEach((p, idx) => {
+        const slot = document.createElement('div');
+        slot.className = 'shop-item-slot';
+        if (p.sold) {
+          slot.innerHTML = `<div class="shop-sold">ใช้งานแล้ว</div>`;
+        } else {
+          const def = HAND_MAP[p.hand];
+          const curLvl = state.handLevels[p.hand] || 1;
+          const card = document.createElement('div');
+          card.className = 'tilt-card planet-card';
+          card.innerHTML = `<div class="tilt-inner">${planetSvg(p)}<div class="tilt-sheen"></div></div>`;
+          attach3DTilt(card, 18);
+          card.addEventListener('pointerenter', (e) => showTooltip(e, {
+            name: `${p.name} (${p.hand})`,
+            meta: `Lv.${curLvl} → Lv.${curLvl + 1} · $${p.cost}`,
+            desc: `อัปเกรด ${p.hand} ถาวร: +${def.lvlChips} Chips และ +${def.lvlMult} Mult`
+          }));
+          card.addEventListener('pointermove', moveTooltip);
+          card.addEventListener('pointerleave', hideTooltip);
+
+          const buyBtn = document.createElement('button');
+          buyBtn.className = 'game-btn play sm';
+          buyBtn.disabled = state.money < p.cost;
+          buyBtn.textContent = `Use $${p.cost}`;
+          buyBtn.onclick = () => {
+            if (state.money < p.cost) {
+              AudioFX.error();
+              return;
+            }
+            state.money -= p.cost;
+            state.handLevels[p.hand] = curLvl + 1;
+            state.shopPlanets[idx].sold = true;
+            AudioFX.blindClear();
+            hideTooltip();
+            showToast(`${p.hand} เลื่อนเป็น Lv.${curLvl + 1}!`);
+            renderAll();
+          };
+
+          slot.appendChild(card);
+          const nm = document.createElement('div');
+          nm.className = 'shop-item-name';
+          nm.textContent = p.name;
+          const sub = document.createElement('div');
+          sub.className = 'shop-item-sub';
+          sub.textContent = `${p.hand} (+${def.lvlChips}/+${def.lvlMult})`;
+          slot.appendChild(nm);
+          slot.appendChild(sub);
+          slot.appendChild(buyBtn);
+        }
+        pGrid.appendChild(slot);
+      });
+      return;
+    }
+
+    if (state.phase === 'VICTORY' || state.phase === 'GAME_OVER') {
+      const isWin = state.phase === 'VICTORY';
+      let topHand = '—';
+      let topCnt = 0;
+      for (const [k, v] of Object.entries(state.handPlayedCounts)) {
+        if (v > topCnt) { topCnt = v; topHand = k; }
+      }
+      const box = document.createElement('div');
+      box.className = 'end-card' + (isWin ? '' : ' loss');
+      box.innerHTML = `
+        <div class="end-title">${isWin ? 'Victory! ผ่านครบ 8 Ante' : 'Game Over'}</div>
+        <div style="font-size:14px;color:#dce6ee;">
+          ${isWin ? 'คุณเอาชนะ Boss Blind ของ Ante 8 ได้สำเร็จ!' : 'มือหมดก่อนทำคะแนนถึงเป้าหมาย ลองปรับคอมโบ Joker และ Planet ใหม่ดู'}
+        </div>
+        <div class="end-stats">
+          <div class="end-stat"><div class="end-stat-l">Best Hand</div><div class="end-stat-v">${state.runStats.bestHand.toLocaleString()}</div></div>
+          <div class="end-stat"><div class="end-stat-l">Ante Reached</div><div class="end-stat-v">${state.ante}</div></div>
+          <div class="end-stat"><div class="end-stat-l">Hands Played</div><div class="end-stat-v">${state.runStats.handsPlayed}</div></div>
+          <div class="end-stat"><div class="end-stat-l">Top Hand</div><div class="end-stat-v" style="font-size:14px;">${topHand}</div></div>
+        </div>
+        <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;"></div>
+      `;
+      const row = box.lastElementChild;
+      if (isWin) {
+        const endBtn = document.createElement('button');
+        endBtn.className = 'game-btn gold';
+        endBtn.textContent = 'Endless Mode';
+        endBtn.onclick = () => {
+          state.endless = true;
+          openShop();
+        };
+        row.appendChild(endBtn);
+      }
+      const newBtn = document.createElement('button');
+      newBtn.className = 'game-btn play';
+      newBtn.textContent = 'New Run';
+      newBtn.onclick = () => startNewRun();
+      row.appendChild(newBtn);
+      stage.appendChild(box);
+    }
+  }
+
+  function createCardEl(card, isScoring = false) {
+    const el = document.createElement('div');
+    el.className = 'tilt-card play-card' + (isScoring ? ' scoring-card' : '') + (card.debuffed ? ' debuffed' : '');
+    el.innerHTML = `<div class="tilt-inner">${playingCardSvg(card)}<div class="tilt-sheen"></div></div>`;
+    if (card.debuffed) {
+      const dm = document.createElement('div');
+      dm.className = 'debuff-mark';
+      dm.innerHTML = `<svg width="36" height="36" viewBox="0 0 36 36"><path d="M6 6 L30 30 M30 6 L6 30" stroke="#ff5c6c" stroke-width="5" stroke-linecap="round"/></svg><span>DEBUFF</span>`;
+      el.querySelector('.tilt-inner').appendChild(dm);
+    }
+    attach3DTilt(el, isScoring ? 10 : 16);
+    el.addEventListener('pointerenter', (e) => {
+      const s = SUIT_MAP[card.suit];
+      showTooltip(e, {
+        name: `${RANK_LABELS[card.rank]} of ${s.name}`,
+        meta: card.debuffed ? 'Debuffed โดย Boss Blind' : `+${card.chips} Chips`,
+        desc: card.debuffed ? 'ไม่นับแต้ม Chips และไม่เรียกใช้โบนัสจาก Joker ตามดอก/แต้ม แต่ยังใช้จัดหน้าไพ่ได้' : `ไพ่ดอก ${s.sym} ${s.name} แต้มพื้นฐาน ${card.chips} Chips`
+      });
+    });
+    el.addEventListener('pointermove', moveTooltip);
+    el.addEventListener('pointerleave', hideTooltip);
+    return el;
+  }
+
+  function renderHand() {
+    const hs = document.getElementById('hand-section');
+    const show = state.phase === 'PLAYING' || state.phase === 'SCORING';
+    hs.classList.toggle('hidden', !show);
+    if (!show) return;
+
+    const row = document.getElementById('hand-row');
+    row.innerHTML = '';
+    const mid = (state.hand.length - 1) / 2;
+
+    state.hand.forEach((card, i) => {
+      const el = createCardEl(card, false);
+      el.dataset.handId = card.id;
+      const offset = i - mid;
+      el.style.transform = `rotate(${(offset * 1.9).toFixed(2)}deg) translateY(${(Math.abs(offset) * 2.2).toFixed(1)}px)`;
+      if (state.selectedIds.has(card.id)) el.classList.add('selected');
+
+      el.addEventListener('click', () => {
+        if (state.phase !== 'PLAYING') return;
+        AudioFX.unlock();
+        if (state.selectedIds.has(card.id)) {
+          state.selectedIds.delete(card.id);
+          AudioFX.deselect();
+        } else {
+          if (state.selectedIds.size >= 5) {
+            AudioFX.error();
+            showToast('เลือกไพ่ได้สูงสุด 5 ใบ');
+            return;
+          }
+          state.selectedIds.add(card.id);
+          AudioFX.select();
+        }
+        el.classList.toggle('selected', state.selectedIds.has(card.id));
+        updateButtonsAndPreview();
+      });
+
+      row.appendChild(el);
+    });
+
+    document.getElementById('deck-count').textContent = `${state.drawPile.length}/${state.fullDeck.length}`;
+    document.getElementById('btn-sort-rank').classList.toggle('active', state.sortMode === 'rank');
+    document.getElementById('btn-sort-suit').classList.toggle('active', state.sortMode === 'suit');
+    updateButtonsAndPreview();
+  }
+
+  function updateButtonsAndPreview() {
+    const isPlaying = state.phase === 'PLAYING';
+    const selCount = state.selectedIds.size;
+    document.getElementById('btn-play').disabled = !isPlaying || selCount === 0;
+    document.getElementById('btn-discard').disabled = !isPlaying || selCount === 0 || state.discardsLeft <= 0;
+    updateHudOnly();
+  }
+
+  function renderTitleScreen() {
+    const ts = document.getElementById('title-screen');
+    const app = document.getElementById('app');
+    const isTitle = state.phase === 'TITLE';
+    ts.classList.toggle('hidden', !isTitle);
+    app.classList.toggle('hidden', isTitle);
+    if (!isTitle) return;
+
+    document.getElementById('title-records').innerHTML = `
+      <span>High Score: ${state.records.highScore.toLocaleString()}</span>
+      <span class="sep">·</span>
+      <span>Best Ante: ${state.records.bestAnte}</span>
+      <span class="sep">·</span>
+      <span>Wins: ${state.records.wins}</span>
+    `;
+
+    const fan = document.getElementById('title-fan');
+    if (!fan.hasChildNodes()) {
+      const demo = [
+        { type: 'j', id: 'greedy', rot: -18, y: 12 },
+        { type: 'c', rank: 14, suit: 'S', rot: -9, y: 4 },
+        { type: 'j', id: 'classic', rot: 0, y: 0 },
+        { type: 'c', rank: 14, suit: 'H', rot: 9, y: 4 },
+        { type: 'j', id: 'fibonacci', rot: 18, y: 12 }
+      ];
+      for (const d of demo) {
+        const el = document.createElement('div');
+        el.className = 'fan-item tilt-card ' + (d.type === 'j' ? 'joker-card shop-size' : 'play-card');
+        el.style.transform = `rotate(${d.rot}deg) translateY(${d.y}px)`;
+        if (d.type === 'j') {
+          el.innerHTML = `<div class="tilt-inner">${jokerSvg(d.id)}<div class="tilt-sheen"></div></div>`;
+        } else {
+          el.innerHTML = `<div class="tilt-inner">${playingCardSvg({ rank: d.rank, suit: d.suit })}<div class="tilt-sheen"></div></div>`;
+        }
+        attach3DTilt(el, 16);
+        fan.appendChild(el);
+      }
+    }
+  }
+
+  function renderAll() {
+    renderTitleScreen();
+    if (state.phase !== 'TITLE') {
+      updateHudOnly();
+      renderJokerRail();
+      renderCenterStage();
+      renderHand();
+    } else {
+      updateHudOnly();
+    }
+  }
+
+  /* ============================================================
+     11. MODALS (RUN INFO / DECK VIEWER / NOTE PATCH)
+     ============================================================ */
+  const modalBackdrop = document.getElementById('modal-backdrop');
+  function openModal(title, html) {
+    document.getElementById('modal-title').textContent = title;
+    document.getElementById('modal-body').innerHTML = html;
+    modalBackdrop.classList.add('open');
+  }
+  function closeModal() {
+    modalBackdrop.classList.remove('open');
+  }
+  document.getElementById('modal-close').onclick = closeModal;
+  modalBackdrop.addEventListener('click', (e) => {
+    if (e.target === modalBackdrop) closeModal();
+  });
+
+  function showRunInfoModal() {
+    const rows = HAND_DEFS.map(h => {
+      const st = getHandStats(h.id);
+      const cnt = state.handPlayedCounts[h.id] || 0;
+      return `<tr>
+        <td><strong>${h.label}</strong></td>
+        <td class="tbl-lvl">Lv.${st.level}</td>
+        <td class="tbl-chips">${st.chips}</td>
+        <td class="tbl-mult">${st.mult}</td>
+        <td style="text-align:right;font-family:var(--font-num);">${cnt}</td>
+        <td style="color:#8fc7ff;font-size:12px;">${h.planet}</td>
+      </tr>`;
+    }).join('');
+    openModal('Run Info — ตารางหน้าไพ่ & เลเวล Planet', `
+      <table class="hand-table">
+        <thead><tr><th>หน้าไพ่</th><th>Level</th><th>Chips</th><th>Mult</th><th style="text-align:right;">เล่นแล้ว</th><th>Planet</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+      <div style="font-size:12.5px;color:#9fb0bd;line-height:1.5;">
+        หมายเหตุ: Royal Flush ใช้เลเวลร่วมกับ Straight Flush (Neptune) · ไพ่ที่เล่นได้แต่ละใบมีค่า Chips ตามหน้าไพ่ (A=11, K/Q/J=10, 2–10=ตามเลข)
+      </div>
+    `);
+  }
+
+  function showDeckModal() {
+    const remIds = new Set(state.drawPile.map(c => c.id));
+    let html = `<div style="font-size:13px;color:#cfdbe6;">ไพ่ที่ยังอยู่ในกองจั่ว: <strong style="color:var(--gold);font-family:var(--font-num);">${state.drawPile.length} / ${state.fullDeck.length}</strong> (ใบที่ขีดฆ่าอยู่ในมือหรือกองทิ้งแล้ว)</div>`;
+    for (const s of SUITS) {
+      html += `<div style="font-size:12px;font-weight:900;color:${s.red ? '#ff8b96' : '#c8d6e5'};margin-top:4px;">${s.sym} ${s.name}</div><div class="deck-matrix">`;
+      for (let r = 14; r >= 2; r--) {
+        const card = state.fullDeck.find(c => c.suit === s.id && c.rank === r);
+        const inDraw = card && remIds.has(card.id);
+        html += `<div class="dm-cell ${s.red ? 'red' : ''} ${inDraw ? '' : 'used'}">${RANK_LABELS[r]}<span>${s.sym}</span></div>`;
+      }
+      html += `</div>`;
+    }
+    openModal('Deck Viewer — สถานะสำรับ 52 ใบ', html);
+  }
+
+  function showPatchNotesModal() {
+    const html = PATCH_NOTES.map(p => `
+      <div class="patch-entry">
+        <div class="patch-ver">
+          <strong>${p.version} — ${p.title}</strong>
+          <span>${p.date}</span>
+        </div>
+        <ul>${p.items.map(i => `<li>${i}</li>`).join('')}</ul>
+      </div>
+    `).join('');
+    openModal('Note Patch — บันทึกการอัปเดตเกม', html);
+  }
+
+  /* ============================================================
+     12. SETTINGS & EXPORT STANDALONE HTML
+     ============================================================ */
+  function toggleSound() {
+    state.settings.soundOn = !state.settings.soundOn;
+    persistSave();
+    if (state.settings.soundOn) AudioFX.select();
+    updateHudOnly();
+  }
+
+  function toggleCRT() {
+    state.settings.crtOn = !state.settings.crtOn;
+    persistSave();
+    AudioFX.select();
+    updateHudOnly();
+  }
+
+  function exportStandaloneHTML() {
+    AudioFX.coin();
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({ type: 'FELT_JOKER_EXPORT_HTML' }, '*');
+      showToast('กำลังดาวน์โหลดไฟล์ felt-joker.html...');
+      return;
+    }
+    const html = '<!doctype html>\n' + document.documentElement.outerHTML;
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'felt-joker.html';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast('บันทึก felt-joker.html สำเร็จ!');
+  }
+
+  /* ============================================================
+     13. EVENT WIRING & KEYBOARD SHORTCUTS
+     ============================================================ */
+  document.getElementById('btn-start-run').onclick = startNewRun;
+  document.getElementById('btn-new-run-side').onclick = () => {
+    state.phase = 'TITLE';
+    SwirlBG.setTheme('felt');
+    renderAll();
+  };
+  document.getElementById('btn-title-patch').onclick = showPatchNotesModal;
+  document.getElementById('btn-patch-notes').onclick = showPatchNotesModal;
+  document.getElementById('btn-run-info').onclick = showRunInfoModal;
+  document.getElementById('btn-title-crt').onclick = toggleCRT;
+  document.getElementById('btn-toggle-crt').onclick = toggleCRT;
+  document.getElementById('btn-title-sound').onclick = toggleSound;
+  document.getElementById('btn-toggle-sound').onclick = toggleSound;
+  document.getElementById('btn-title-export').onclick = exportStandaloneHTML;
+  document.getElementById('btn-export-html').onclick = exportStandaloneHTML;
+
+  document.getElementById('btn-play').onclick = playSelectedHand;
+  document.getElementById('btn-discard').onclick = discardSelected;
+  document.getElementById('btn-sort-rank').onclick = () => {
+    state.sortMode = 'rank';
+    sortHand();
+    AudioFX.sort();
+    renderHand();
+  };
+  document.getElementById('btn-sort-suit').onclick = () => {
+    state.sortMode = 'suit';
+    sortHand();
+    AudioFX.sort();
+    renderHand();
+  };
+  document.getElementById('deck-stack').onclick = showDeckModal;
+
+  document.addEventListener('click', () => {
+    if (state.sellOpenId !== null) {
+      state.sellOpenId = null;
+      renderJokerRail();
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      closeModal();
+      return;
+    }
+    if (modalBackdrop.classList.contains('open')) return;
+    if (state.phase === 'PLAYING') {
+      if (e.key >= '1' && e.key <= '8') {
+        const idx = Number(e.key) - 1;
+        const card = state.hand[idx];
+        if (card) {
+          const el = document.querySelector(`[data-hand-id="${card.id}"]`);
+          if (el) el.click();
+        }
+      } else if (e.key === 'Enter' || e.key === ' ') {
+        if (state.selectedIds.size > 0) {
+          e.preventDefault();
+          playSelectedHand();
+        }
+      }
+    }
+  });
+
+  renderAll();
+})();
+</script>
+</body>
+</html>

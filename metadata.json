@@ -1,0 +1,6 @@
+{
+  "name": "Felt Joker",
+  "description": "เกมไพ่ Roguelike Poker Deckbuilder แนว Balatro แบบไฟล์ HTML เดียว พร้อมพื้นหลังคลื่น Canvas, การ์ด Joker SVG 3 มิติ 10 แบบ, ร้านค้า Joker/Planet และเสียงสังเคราะห์ Web Audio API",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
